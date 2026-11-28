@@ -19,6 +19,48 @@
 </nav>
 <section id="main-content">
 <h1 id="change-log">Change log</h1>
+<h2 id="v0.0.7-2026-11-28">v0.0.7, 2026-11-28</h2>
+<ul>
+<li><code>opensearch.Service</code>, <code>FromLinks</code> and
+<code>Discover</code>: the search services a site offers, in order of
+preference: the page’s <code>Link</code> headers (no request), the
+<code>search</code> key of <code>/.well-known/cmarkfind.json</code>, and
+the <code>urlSearch</code> key of <code>/.well-known/bonbon.json</code>
+(a Markdown search with <code>?q=</code> appended). The files are read
+from the site root, once each, at most 64 KiB; a missing file is not an
+error and a bad one is reported while the others are still used. A
+restricted policy drops a service on another origin;
+<code>AnyOrigin</code> keeps it, marked <code>CrossOrigin</code>. A
+description is never requested by <code>Discover</code>.</li>
+<li>New package <code>opensearch</code>: <code>Parse</code> reads an
+OpenSearch 1.1 description (at most 64 KiB, 16 <code>Url</code>
+elements, 16 levels, no DOCTYPE or entities, the OpenSearch namespace
+required, a <code>Url</code> with no type, no http(s) template or no
+<code>{searchTerms}</code> dropped); <code>Description.Url</code> picks
+a results template by media type; <code>Url.Expand</code> fills a
+template (terms percent-encoded for where they stand, optional
+parameters empty, an unknown required one or an address over 8,000 bytes
+refused); <code>Url.Origin</code> says where a query goes;
+<code>Policy</code> and <code>Fetch</code> get a description either
+restricted to the offering origin (the default; needs a
+<code>SameOrigin</code> fetcher) or from any http(s) origin.
+<code>fetch.Fetcher.SameOrigin</code> reports the option.</li>
+<li><code>fetch.Link</code> and <code>fetch.ParseLinks</code>: the
+response’s <code>Link</code> headers (RFC 8288, the subset needed:
+target, <code>rel</code>, <code>type</code>, <code>title</code>),
+resolved against the final address, at most 16 kept, a value over 2 KiB
+skipped, a title cut at 128 bytes and stripped of control characters, a
+target that is not http or https dropped.
+<code>fetch.Result.Links</code> and <code>page.Page.Links</code> carry
+them for <code>Get</code>, <code>GetIf</code>, <code>page.Fetch</code>
+and <code>page.FetchReader</code>; nil when there is no header. For a
+client that finds a search service from the header.</li>
+<li><code>fetch.Options.SameOrigin</code>: a redirect to another origin
+(scheme, host or port) is refused before it is followed, with
+<code>fetch.ErrCrossOrigin</code> (also an <code>ErrData</code>), for a
+caller that reads files named by a published manifest (cmarkfind’s
+remote index). Off by default; the redirect limit still applies.</li>
+</ul>
 <h2 id="v0.0.6-2026-11-27">v0.0.6, 2026-11-27</h2>
 <ul>
 <li>New package <code>slug</code>: <code>slug.Of</code> (the fragment

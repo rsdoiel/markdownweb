@@ -71,6 +71,13 @@ for repeats</td>
 <td>HTML to a Markdown reader view</td>
 </tr>
 <tr>
+<td><code>opensearch</code></td>
+<td>the search services a site offers (the response <code>Link</code>
+header, <code>cmarkfind.json</code>, <code>bonbon.json</code>), an
+OpenSearch 1.1 description read safely, and its URL template filled
+in</td>
+</tr>
+<tr>
 <td><code>debuglog</code></td>
 <td>a nil-safe JSON-lines tracer carried in the context</td>
 </tr>
@@ -84,8 +91,8 @@ for repeats</td>
 <code>golang.org/x/net</code>. No Charm, no SQLite, no cgo.</p>
 <p>The packages keep the behaviour they had in cmarkbrowser, except
 <code>toc.Neighbours</code>, which since v0.0.4 follows BonBon’s rule,
-and <code>slug</code>, which is new in v0.0.6 (see
-<code>CHANGES.md</code>).</p>
+<code>slug</code>, which is new in v0.0.6, and <code>opensearch</code>,
+new in v0.0.7 (see <code>CHANGES.md</code>).</p>
 </section>
 <footer>
 <p>markdownweb. This page is also published as <a href="index.md">Markdown</a>.</p>

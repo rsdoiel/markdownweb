@@ -11,6 +11,7 @@ A Go module for the protocol layer of the Markdown web, shared by its readers (c
 | `slug` | a Markdown heading's fragment identifier (GitHub's rule), one heading at a time or a whole page with `-1`, `-2` for repeats |
 | `local` | a site on disk; links confined to the root |
 | `reader` | HTML to a Markdown reader view |
+| `opensearch` | the search services a site offers (the response `Link` header, `cmarkfind.json`, `bonbon.json`), an OpenSearch 1.1 description read safely, and its URL template filled in |
 | `debuglog` | a nil-safe JSON-lines tracer carried in the context |
 
 ```shell
@@ -19,4 +20,4 @@ go get github.com/rsdoiel/markdownweb
 
 Requires Go 1.27.4 or later, `github.com/rsdoiel/frontmatter`, `github.com/rsdoiel/opml`, `github.com/temoto/robotstxt` and `golang.org/x/net`. No Charm, no SQLite, no cgo.
 
-The packages keep the behaviour they had in cmarkbrowser, except `toc.Neighbours`, which since v0.0.4 follows BonBon's rule, and `slug`, which is new in v0.0.6 (see `CHANGES.md`).
+The packages keep the behaviour they had in cmarkbrowser, except `toc.Neighbours`, which since v0.0.4 follows BonBon's rule, `slug`, which is new in v0.0.6, and `opensearch`, new in v0.0.7 (see `CHANGES.md`).

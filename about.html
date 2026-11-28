@@ -19,13 +19,21 @@
 </nav>
 <section id="main-content">
 <h1 id="about-this-software">About this software</h1>
-<h2 id="markdownweb-0.0.6">markdownweb 0.0.6</h2>
+<h2 id="markdownweb-0.0.7">markdownweb 0.0.7</h2>
 <ul>
-<li>New package slug: slug.Of (the fragment identifier of one heading,
-GitHub’s rule) and slug.Slugger (New, Next, Reset) for a whole page,
-where a repeated heading gets -1, -2, skipping any suffix already taken.
-For cmarkfind, cmarkbrowser’s #fragment links and antennaApp’s heading
-links.</li>
+<li>New package opensearch: Parse reads an OpenSearch 1.1 description
+(at most 64 KiB, no DOCTYPE or entities, the namespace required,
+unusable Url elements dropped); Url.Expand fills a results template
+(terms percent-encoded, an unknown required parameter or an address over
+8,000 bytes refused); Policy and Fetch get a description restricted to
+the offering origin by default, or from any http(s) origin. Service,
+FromLinks and Discover find the search services a site offers: the
+page’s Link headers, the search key of /.well-known/cmarkfind.json and
+the urlSearch key of /.well-known/bonbon.json</li>
+<li>fetch.ParseLinks and fetch.Link: the response’s Link headers (RFC
+8288 subset), carried on fetch.Result.Links and page.Page.Links</li>
+<li>fetch.Options.SameOrigin refuses a redirect to another origin
+(fetch.ErrCrossOrigin), off by default</li>
 <li>no other behaviour change</li>
 </ul>
 <h2 id="authors">Authors</h2>
@@ -39,7 +47,8 @@ links.</li>
 <p>A Go module for the protocol layer of the Markdown web: fetch a page
 as Markdown (BonBon’s Accept, the declared alternate link, the .md
 sibling), read a site’s toc.opml and find a page’s neighbours, browse a
-site on disk, and convert HTML to a Markdown reader view.</p>
+site on disk, convert HTML to a Markdown reader view, and find the
+search services a site offers.</p>
 <ul>
 <li><a href="https://www.gnu.org/licenses/agpl-3.0.txt">License</a></li>
 <li><a href="https://github.com/rsdoiel/markdownweb">Code Repository</a>
