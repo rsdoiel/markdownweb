@@ -12,6 +12,8 @@
  *   reader    HTML to a Markdown reader view
  *   slug      a Markdown heading's fragment identifier (GitHub's rule), one
  *             heading or a whole page with repeats numbered
+ *   opensearch  the search services a site offers: Link headers, cmarkfind.json,
+ *             bonbon.json, and an OpenSearch description
  *   debuglog  a nil-safe JSON-lines tracer carried in the context
  *
  * It imports nothing from Charm or SQLite and uses no cgo. Front matter is

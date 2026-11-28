@@ -2,15 +2,15 @@
   "@context": "https://w3id.org/codemeta/3.0",
   "type": "SoftwareSourceCode",
   "name": "markdownweb",
-  "description": "A Go module for the protocol layer of the Markdown web: fetch a page as Markdown (BonBon's Accept, the declared alternate link, the .md sibling), read a site's toc.opml and find a page's neighbours, browse a site on disk, and convert HTML to a Markdown reader view.",
+  "description": "A Go module for the protocol layer of the Markdown web: fetch a page as Markdown (BonBon's Accept, the declared alternate link, the .md sibling), read a site's toc.opml and find a page's neighbours, browse a site on disk, convert HTML to a Markdown reader view, and find the search services a site offers.",
   "codeRepository": "https://github.com/rsdoiel/markdownweb",
   "issueTracker": "https://github.com/rsdoiel/markdownweb/issues",
   "license": "https://www.gnu.org/licenses/agpl-3.0.txt",
-  "version": "0.0.6",
+  "version": "0.0.7",
   "developmentStatus": "wip",
-  "releaseNotes": "- New package slug: slug.Of (the fragment identifier of one heading, GitHub's rule) and slug.Slugger (New, Next, Reset) for a whole page, where a repeated heading gets -1, -2, skipping any suffix already taken. For cmarkfind, cmarkbrowser's #fragment links and antennaApp's heading links.\n- no other behaviour change",
+  "releaseNotes": "- New package opensearch: Parse reads an OpenSearch 1.1 description (at most 64 KiB, no DOCTYPE or entities, the namespace required, unusable Url elements dropped); Url.Expand fills a results template (terms percent-encoded, an unknown required parameter or an address over 8,000 bytes refused); Policy and Fetch get a description restricted to the offering origin by default, or from any http(s) origin. Service, FromLinks and Discover find the search services a site offers: the page's Link headers, the search key of /.well-known/cmarkfind.json and the urlSearch key of /.well-known/bonbon.json\n- fetch.ParseLinks and fetch.Link: the response's Link headers (RFC 8288 subset), carried on fetch.Result.Links and page.Page.Links\n- fetch.Options.SameOrigin refuses a redirect to another origin (fetch.ErrCrossOrigin), off by default\n- no other behaviour change",
   "dateCreated": "2026-11-26",
-  "dateModified": "2026-11-27",
+  "dateModified": "2026-11-28",
   "copyrightYear": 2026,
   "copyrightHolder": "R. S. Doiel",
   "programmingLanguage": [
@@ -55,5 +55,5 @@
       "email": "rsdoiel@gmail.com"
     }
   ],
-  "datePublished": "2026-11-27"
+  "datePublished": "2026-11-28"
 }

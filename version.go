@@ -6,13 +6,13 @@ import (
 
 const (
     // Version number of release
-    Version = "0.0.6"
+    Version = "0.0.7"
 
     // ReleaseDate, the date version.go was generated
-    ReleaseDate = "2026-11-27"
+    ReleaseDate = "2026-11-28"
 
     // ReleaseHash, the Git hash when version.go was generated
-    ReleaseHash = "1b3f82b"
+    ReleaseHash = "2f979bb"
     LicenseText = `
                     GNU AFFERO GENERAL PUBLIC LICENSE
                        Version 3, 19 November 2007

@@ -4,7 +4,7 @@ message: "If you use this software, please cite it as below."
 type: software
 title: markdownweb
 abstract: |-
-  A Go module for the protocol layer of the Markdown web: fetch a page as Markdown (BonBon's Accept, the declared alternate link, the .md sibling), read a site's toc.opml and find a page's neighbours, browse a site on disk, and convert HTML to a Markdown reader view.
+  A Go module for the protocol layer of the Markdown web: fetch a page as Markdown (BonBon's Accept, the declared alternate link, the .md sibling), read a site's toc.opml and find a page's neighbours, browse a site on disk, convert HTML to a Markdown reader view, and find the search services a site offers.
 authors:
   - family-names: Doiel
     given-names: R. S.
@@ -18,8 +18,8 @@ contacts:
     email: rsdoiel@gmail.com
 
 repository-code: "https://github.com/rsdoiel/markdownweb"
-version: 0.0.6
-date-released: 2026-11-27
+version: 0.0.7
+date-released: 2026-11-28
 
 license-url: "https://www.gnu.org/licenses/agpl-3.0.txt"
 keywords:

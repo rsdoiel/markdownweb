@@ -1,7 +1,7 @@
 
 # Change log
 
-## Unreleased
+## v0.0.7, 2026-11-28
 
 - `opensearch.Service`, `FromLinks` and `Discover`: the search services a site offers, in order of preference: the page's `Link` headers (no request), the `search` key of `/.well-known/cmarkfind.json`, and the `urlSearch` key of `/.well-known/bonbon.json` (a Markdown search with `?q=` appended). The files are read from the site root, once each, at most 64 KiB; a missing file is not an error and a bad one is reported while the others are still used. A restricted policy drops a service on another origin; `AnyOrigin` keeps it, marked `CrossOrigin`. A description is never requested by `Discover`.
 - New package `opensearch`: `Parse` reads an OpenSearch 1.1 description (at most 64 KiB, 16 `Url` elements, 16 levels, no DOCTYPE or entities, the OpenSearch namespace required, a `Url` with no type, no http(s) template or no `{searchTerms}` dropped); `Description.Url` picks a results template by media type; `Url.Expand` fills a template (terms percent-encoded for where they stand, optional parameters empty, an unknown required one or an address over 8,000 bytes refused); `Url.Origin` says where a query goes; `Policy` and `Fetch` get a description either restricted to the offering origin (the default; needs a `SameOrigin` fetcher) or from any http(s) origin. `fetch.Fetcher.SameOrigin` reports the option.
