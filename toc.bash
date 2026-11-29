@@ -9,7 +9,8 @@
 # BASE_URL is where the site is published, ending in a slash. Pages are listed
 # in the order given, in one "Pages" group, each with its title (the title: of
 # its YAML front matter, else its first "# " heading) and the address of its
-# Markdown file. README.md is listed as
+# Markdown file (a manual page as name(section), about.md as "About SITE_TITLE").
+# README.md is listed as
 # index.md, the page a BonBon browser asks for at the site's address. The output
 # is the same for the same input (the date is the last commit's, not today's),
 # so a rebuild changes nothing in git.
@@ -39,13 +40,20 @@ xml_escape() {
 	printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/"/\&quot;/g'
 }
 
-# page_title is the title a page gives itself: the title: of its YAML front
-# matter, else the text of its first "# " heading. (A man page's first heading
-# is NAME, so its front matter is what names it.)
+# page_title is the title a page gives itself in the table of contents, which
+# a reader shows as a list of pages, so each must differ from the others: a
+# manual page is "name(section)" from its YAML front matter; about.md is
+# "About" and the project's name; any other page is the title: of its front
+# matter, else the text of its first "# " heading.
 page_title() {
-	local t
+	local t sec
 	t=$(awk 'NR==1 && $0!="---" {exit} NR>1 && $0=="---" {exit} NR>1 && /^title:/ {sub(/^title: */, ""); gsub(/^["'\'']|["'\'']$/, ""); print; exit}' "$1")
-	if [ -z "${t}" ]; then
+	sec=$(awk 'NR==1 && $0!="---" {exit} NR>1 && $0=="---" {exit} NR>1 && /^section:/ {sub(/^section: */, ""); print; exit}' "$1")
+	if [ -n "${t}" ] && [ -n "${sec}" ]; then
+		t="${t}(${sec})"
+	elif [ "$1" = "about.md" ]; then
+		t="About ${SITE_TITLE}"
+	elif [ -z "${t}" ]; then
 		t=$(sed -n 's/^# \{1,\}\(.*[^ ]\) *$/\1/p' "$1" | head -1)
 	fi
 	printf '%s' "${t}"

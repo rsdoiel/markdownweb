@@ -8,7 +8,7 @@
 		<outline text="Pages">
 			<outline text="markdownweb" url="https://rsdoiel.github.io/markdownweb/index.md"></outline>
 			<outline text="Change log" url="https://rsdoiel.github.io/markdownweb/CHANGES.md"></outline>
-			<outline text="markdownweb" url="https://rsdoiel.github.io/markdownweb/about.md"></outline>
+			<outline text="About markdownweb" url="https://rsdoiel.github.io/markdownweb/about.md"></outline>
 		</outline>
 	</body>
 </opml>

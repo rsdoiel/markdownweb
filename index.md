@@ -21,3 +21,10 @@ go get github.com/rsdoiel/markdownweb
 Requires Go 1.27.4 or later, `github.com/rsdoiel/frontmatter`, `github.com/rsdoiel/opml`, `github.com/temoto/robotstxt` and `golang.org/x/net`. No Charm, no SQLite, no cgo.
 
 The packages keep the behaviour they had in cmarkbrowser, except `toc.Neighbours`, which since v0.0.4 follows BonBon's rule, `slug`, which is new in v0.0.6, and `opensearch`, new in v0.0.7 (see `CHANGES.md`).
+
+## Related resources
+
+- [Change log](CHANGES.md)
+- [About](about.md)
+- [Go package docs](https://pkg.go.dev/github.com/rsdoiel/markdownweb)
+- [Getting Help, Reporting bugs](https://github.com/rsdoiel/markdownweb/issues)
