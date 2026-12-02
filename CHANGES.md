@@ -1,6 +1,14 @@
 
 # Change log
 
+## v0.0.9, unreleased
+
+- Every redirect hop waits the host's pause, redirects of `robots.txt` included.
+- Requests to a host that has a pause, or an obeyed `Crawl-delay`, are taken one at a time. `Get`, `GetIf` and `Do` hold the host until the body is read; `Open` holds it until the headers arrive. A host with no pause is asked as before.
+- `robots.txt` is read once for a host even when requests are made at the same moment.
+- A cancelled context ends a wait for a host or a pause, and the error of a cancelled or failed request now matches `context.Canceled` or its cause.
+- `fetch.Options.StrictRobots`, `fetch.StopError` and `fetch.ErrStopped`: `robots.txt` is read before anything else on a host, also with `Robots` off, and nothing more is asked unless the answer is a 2xx, 403, 404 or 410. A 429 or 503 with a `Retry-After` within the bound is asked once more. Off by default.
+
 ## v0.0.8, 2026-12-02
 
 - `fetch.Fetcher.Rules` and `fetch.Rules`: what a host's `robots.txt` says to the fetcher's User-Agent: found, status, `Crawl-delay`, allowed and disallowed paths, sitemaps, and `Allows` for one path. It is the fetcher's one read of the file, and the group is the one the fetcher obeys.

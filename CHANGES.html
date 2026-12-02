@@ -21,6 +21,28 @@
 </nav>
 <section id="main-content">
 <h1 id="change-log">Change log</h1>
+<h2 id="v0.0.9-unreleased">v0.0.9, unreleased</h2>
+<ul>
+<li>Every redirect hop waits the host’s pause, redirects of
+<code>robots.txt</code> included.</li>
+<li>Requests to a host that has a pause, or an obeyed
+<code>Crawl-delay</code>, are taken one at a time. <code>Get</code>,
+<code>GetIf</code> and <code>Do</code> hold the host until the body is
+read; <code>Open</code> holds it until the headers arrive. A host with
+no pause is asked as before.</li>
+<li><code>robots.txt</code> is read once for a host even when requests
+are made at the same moment.</li>
+<li>A cancelled context ends a wait for a host or a pause, and the error
+of a cancelled or failed request now matches
+<code>context.Canceled</code> or its cause.</li>
+<li><code>fetch.Options.StrictRobots</code>,
+<code>fetch.StopError</code> and <code>fetch.ErrStopped</code>:
+<code>robots.txt</code> is read before anything else on a host, also
+with <code>Robots</code> off, and nothing more is asked unless the
+answer is a 2xx, 403, 404 or 410. A 429 or 503 with a
+<code>Retry-After</code> within the bound is asked once more. Off by
+default.</li>
+</ul>
 <h2 id="v0.0.8-2026-12-02">v0.0.8, 2026-12-02</h2>
 <ul>
 <li><code>fetch.Fetcher.Rules</code> and <code>fetch.Rules</code>: what

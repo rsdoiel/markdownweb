@@ -246,7 +246,7 @@ func TestSkipRobotsAsksADisallowedPathAndItsRedirect(t *testing.T) {
 	if want := "/robots.txt /a /b"; strings.Join(hits, " ") != want {
 		t.Fatalf("hits %q", hits)
 	}
-	if c.total() != 5*time.Second { // the Crawl-delay before /a
+	if c.total() != 10*time.Second { // the Crawl-delay before /a and before /b
 		t.Fatalf("slept %s", c.total())
 	}
 	if _, err := f.Get(ctx, srv.URL+"/a", ""); !errors.Is(err, ErrForbidden) {

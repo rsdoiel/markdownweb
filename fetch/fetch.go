@@ -39,7 +39,8 @@ var (
  *
  * Fields:
  *   UserAgent     (string)        — sent on every request; empty means markdownweb/VERSION
- *   Pause         (time.Duration) — wait between requests to one host; 0 means none
+ *   Pause         (time.Duration) — wait between requests to one host; 0 means none. A host with a pause or an
+ *                                   obeyed Crawl-delay is asked by one request at a time
  *   Timeout       (time.Duration) — per request; 0 means 60 s
  *   MaxBody       (int64)         — bytes read from a body; 0 means 8 MiB
  *   MaxRedirects  (int)           — redirects followed; 0 means 5
@@ -48,6 +49,10 @@ var (
  *   MaxRetryAfter (time.Duration) — longest Retry-After waited out; 0 means 2 min
  *   Robots        (bool)          — read and obey robots.txt; off by default
  *   MaxCrawlDelay (time.Duration) — a longer Crawl-delay makes the host forbidden; 0 means 30 s
+ *   StrictRobots  (bool)          — read robots.txt before anything else on a host, also with Robots off and for
+ *                                   a request that skips its rules, and stop (StopError) unless the answer is a
+ *                                   2xx, 403, 404 or 410; a 429 or 503 with a Retry-After within MaxRetryAfter is
+ *                                   asked once more; off by default
  *   Now           (func() time.Time)       — clock, for tests; nil means time.Now
  *   Sleep         (func(time.Duration))    — wait, for tests; nil means time.Sleep
  *
@@ -64,6 +69,7 @@ type Options struct {
 	MaxRetryAfter time.Duration
 	Robots        bool
 	MaxCrawlDelay time.Duration
+	StrictRobots  bool
 	Now           func() time.Time
 	Sleep         func(time.Duration)
 }
@@ -110,17 +116,20 @@ type Validators struct {
 }
 
 /** Fetcher makes the requests of one run. It is safe for concurrent use; the
- * pause is measured from the last request to a host that returned, so requests
- * to one host made at the same moment may overlap.
+ * pause is measured from the last request to a host that returned, and every
+ * redirect hop waits it. Requests to a host that has a pause are taken one at a
+ * time; to a host with none they may overlap.
  */
 type Fetcher struct {
 	o       Options
 	client  *http.Client
 	rclient *http.Client
 
-	mu     sync.Mutex // guards last and robots
+	mu     sync.Mutex // guards last, robots, gates and reads
 	last   map[string]time.Time
 	robots map[string]*hostRules
+	gates  map[string]chan struct{} // one request at a time to a host
+	reads  map[string]chan struct{} // one read of a host's robots.txt
 }
 
 type hostRules struct {
@@ -130,6 +139,7 @@ type hostRules struct {
 	body       []byte // kept only for a file that is unparsable
 	delay      time.Duration
 	err        error // set when the host's rules cannot be used
+	stop       error // set when, with StrictRobots, nothing may be asked of the host
 }
 
 /** New returns a Fetcher.
@@ -165,31 +175,42 @@ func New(o Options) *Fetcher {
 	if o.Now == nil {
 		o.Now = time.Now
 	}
-	if o.Sleep == nil {
-		o.Sleep = time.Sleep
-	}
-	f := &Fetcher{o: o, last: map[string]time.Time{}, robots: map[string]*hostRules{}}
+	f := &Fetcher{o: o, last: map[string]time.Time{}, robots: map[string]*hostRules{},
+		gates: map[string]chan struct{}{}, reads: map[string]chan struct{}{}}
 	limit := func(req *http.Request, via []*http.Request) error {
 		if len(via) >= o.MaxRedirects {
 			return fmt.Errorf("%w: stopped after %d redirects: %s", ErrUnavailable, o.MaxRedirects, req.URL)
 		}
 		return nil
 	}
-	f.rclient = &http.Client{Timeout: o.Timeout, CheckRedirect: limit}
+	// hop is run before each redirect is followed: the answer that redirected has
+	// just returned, and the next request waits for its host as any other.
+	hop := func(req *http.Request, via []*http.Request, obey bool) error {
+		h := req.Context().Value(holdKey{}).(*hold)
+		f.touch(via[len(via)-1].URL.Host)
+		if err := limit(req, via); err != nil {
+			return err
+		}
+		if obey {
+			if req.URL.Host != h.host {
+				h.leave() // before the other host's robots.txt is read
+			}
+			if err := f.allowed(req.Context(), req.URL); err != nil {
+				return err
+			}
+		}
+		return h.to(req.Context(), req.URL.Host)
+	}
+	f.rclient = &http.Client{Timeout: o.Timeout, CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		return hop(req, via, false)
+	}}
 	f.client = &http.Client{
 		Timeout: o.Timeout,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if o.SameOrigin && len(via) > 0 && !sameOrigin(via[0].URL, req.URL) {
 				return fmt.Errorf("%w: %s redirects to %s", ErrCrossOrigin, via[0].URL, req.URL)
 			}
-			if err := limit(req, via); err != nil {
-				return err
-			}
-			if err := f.allowed(req.Context(), req.URL); err != nil {
-				return err
-			}
-			f.wait(req.URL.Host)
-			return nil
+			return hop(req, via, true)
 		},
 	}
 	return f
@@ -222,33 +243,6 @@ func sameOrigin(a, b *url.URL) bool {
 	return strings.EqualFold(a.Scheme, b.Scheme) && strings.EqualFold(a.Hostname(), b.Hostname()) && port(a) == port(b)
 }
 
-// wait sleeps until the pause (or the host's Crawl-delay, if longer and robots
-// is on) has passed since the last request to host. A Crawl-delay is never
-// waited out beyond MaxCrawlDelay: only a request that skips robots.txt can
-// reach a host that asks for longer.
-func (f *Fetcher) wait(host string) {
-	f.mu.Lock()
-	delay := f.o.Pause
-	if r := f.robots[host]; r != nil && f.o.Robots {
-		delay = max(delay, min(r.delay, f.o.MaxCrawlDelay))
-	}
-	var rem time.Duration
-	if last, ok := f.last[host]; ok && delay > 0 {
-		rem = delay - f.o.Now().Sub(last)
-	}
-	f.mu.Unlock()
-	if rem > 0 {
-		f.o.Sleep(rem)
-	}
-}
-
-// touch records that a request to host has just returned.
-func (f *Fetcher) touch(host string) {
-	f.mu.Lock()
-	f.last[host] = f.o.Now()
-	f.mu.Unlock()
-}
-
 // token is the product token of the User-Agent, which robots.txt groups name.
 func (f *Fetcher) token() string {
 	ua := f.o.UserAgent
@@ -261,49 +255,102 @@ func (f *Fetcher) token() string {
 // rulesFor reads and caches host's robots.txt. A read that ctx cancelled says
 // nothing about the host and is not cached.
 func (f *Fetcher) rulesFor(ctx context.Context, u *url.URL) *hostRules {
-	f.mu.Lock()
-	r, ok := f.robots[u.Host]
-	f.mu.Unlock()
-	if ok {
+	cached := func() *hostRules {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		return f.robots[u.Host]
+	}
+	if r := cached(); r != nil {
 		return r
 	}
-	r = &hostRules{}
-	defer func() {
-		if r.data == nil && ctx.Err() != nil {
-			return
-		}
+	once := f.gateFor(f.reads, u.Host)
+	if err := enter(ctx, once); err != nil {
+		return &hostRules{err: err}
+	}
+	defer func() { <-once }()
+	if r := cached(); r != nil { // read while this request waited
+		return r
+	}
+	r := f.readRules(ctx, u)
+	if r.data != nil || ctx.Err() == nil {
 		f.mu.Lock()
 		f.robots[u.Host] = r
 		f.mu.Unlock()
-	}()
+	}
+	return r
+}
+
+// readRules asks for host's robots.txt and reads the answer.
+func (f *Fetcher) readRules(ctx context.Context, u *url.URL) *hostRules {
+	r := &hostRules{}
 	href := u.Scheme + "://" + u.Host + "/robots.txt"
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, href, nil)
-	if err != nil {
-		r.err = fmt.Errorf("%w: %s: %v", ErrData, href, err)
+	h := &hold{f: f}
+	defer h.done()
+	ctx = context.WithValue(ctx, holdKey{}, h)
+	// unread records that there are no rules to go by.
+	unread := func(err error) *hostRules {
+		r.err = err
+		if f.o.StrictRobots {
+			var s *StopError
+			if !errors.As(err, &s) {
+				s = &StopError{URL: href, Err: err}
+				r.err = s
+			}
+			r.stop = r.err
+		}
 		return r
 	}
-	req.Header.Set("User-Agent", f.o.UserAgent)
-	f.wait(u.Host)
-	res, err := f.rclient.Do(req)
-	f.touch(u.Host)
-	if err != nil {
-		r.err = fmt.Errorf("%w: %s: %v", ErrUnavailable, href, err)
-		return r
+	ask := func() (int, []byte, http.Header, error) {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, href, nil)
+		if err != nil {
+			return 0, nil, nil, fmt.Errorf("%w: %s: %v", ErrData, href, err)
+		}
+		req.Header.Set("User-Agent", f.o.UserAgent)
+		if err := h.to(ctx, u.Host); err != nil {
+			return 0, nil, nil, err
+		}
+		res, err := f.rclient.Do(req)
+		f.touch(h.host)
+		if errors.Is(err, ErrUnavailable) { // the redirect limit says so already
+			return 0, nil, nil, err
+		}
+		if err != nil {
+			return 0, nil, nil, fmt.Errorf("%w: %s: %w", ErrUnavailable, href, err)
+		}
+		defer res.Body.Close()
+		body, err := io.ReadAll(io.LimitReader(res.Body, 512<<10))
+		f.touch(h.host)
+		if err != nil {
+			return 0, nil, nil, fmt.Errorf("%w: reading %s: %w", ErrUnavailable, href, err)
+		}
+		return res.StatusCode, body, res.Header, nil
 	}
-	defer res.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(res.Body, 512<<10))
-	f.touch(u.Host)
+	status, body, header, err := ask()
 	if err != nil {
-		r.err = fmt.Errorf("%w: reading %s: %v", ErrUnavailable, href, err)
-		return r
+		return unread(err)
 	}
-	data, err := robotstxt.FromStatusAndBytes(res.StatusCode, body)
+	if f.o.StrictRobots && (status == 429 || status == 503) {
+		if wait, ok := f.retryAfter(header.Get("Retry-After")); ok {
+			if wait > f.o.MaxRetryAfter {
+				return unread(&StopError{URL: href, Status: status, RetryAfter: wait})
+			}
+			f.sleep(ctx, wait)
+			f.touch(h.host)
+			if status, body, _, err = ask(); err != nil {
+				return unread(err)
+			}
+		}
+	}
+	if f.o.StrictRobots && !readableRobots(status) {
+		return unread(&StopError{URL: href, Status: status})
+	}
+	data, err := robotstxt.FromStatusAndBytes(status, body)
 	if err != nil {
 		// A robots.txt that cannot be parsed is read as no rules: the lenient reading.
 		data, _ = robotstxt.FromStatusAndBytes(404, nil)
 		r.unparsable, r.body = true, body
 	}
-	r.data, r.status = data, res.StatusCode
+	r.data, r.status = data, status
 	if g := data.FindGroup(f.token()); g != nil {
 		r.delay = g.CrawlDelay
 	}
@@ -317,12 +364,23 @@ func (f *Fetcher) rulesFor(ctx context.Context, u *url.URL) *hostRules {
 // so that its redirects are not either.
 type skipRobots struct{}
 
-// allowed reports whether u may be requested. With Robots off it always may.
+// allowed reports whether u may be requested. With Robots off it always may,
+// unless StrictRobots finds the host's robots.txt answer a stop.
 func (f *Fetcher) allowed(ctx context.Context, u *url.URL) error {
-	if !f.o.Robots || ctx.Value(skipRobots{}) != nil {
+	obey := f.o.Robots && ctx.Value(skipRobots{}) == nil
+	if !obey && !f.o.StrictRobots {
 		return nil
 	}
 	r := f.rulesFor(ctx, u)
+	if r.stop != nil {
+		return r.stop
+	}
+	if r.data == nil {
+		return r.err
+	}
+	if !obey {
+		return nil
+	}
 	if r.err != nil {
 		return r.err
 	}
@@ -336,7 +394,9 @@ func (f *Fetcher) allowed(ctx context.Context, u *url.URL) error {
  * caller that reads only part of it or sets its own limit. The caller closes
  * Body. It waits out the host's pause first, applies robots.txt when asked, and
  * waits out a 429 or 503 Retry-After within MaxRetryAfter, trying once more. It
- * returns the response whatever its status, and does not apply MaxBody.
+ * returns the response whatever its status, and does not apply MaxBody. A host
+ * with a pause is held only until the response's headers arrive, so a caller may
+ * ask it again while it reads Body.
  *
  * Parameters:
  *   ctx    (context.Context) — cancels the request
@@ -346,43 +406,62 @@ func (f *Fetcher) allowed(ctx context.Context, u *url.URL) error {
  * Returns:
  *   *http.Response — the response; Request.URL is the final address
  *   error          — wraps ErrData (bad address), ErrUnavailable (cannot reach,
- *                    redirects, Retry-After too long) or ErrForbidden
+ *                    redirects, Retry-After too long) or ErrForbidden; with
+ *                    Options.StrictRobots a *StopError
  *
  * Example:
  *   resp, err := f.Open(ctx, "https://example.org/big.html", "text/html")
  *   if err == nil { defer resp.Body.Close() }
  */
 func (f *Fetcher) Open(ctx context.Context, href, accept string) (*http.Response, error) {
-	return f.open(ctx, href, accept, Validators{})
+	resp, h, err := f.open(ctx, href, accept, Validators{})
+	if err != nil {
+		return nil, err
+	}
+	// the host is let go here: a caller may ask it again before closing Body
+	h.done()
+	return resp, nil
 }
 
-func (f *Fetcher) open(ctx context.Context, href, accept string, v Validators) (*http.Response, error) {
+// open is Open that leaves the host held: the caller ends the hold.
+func (f *Fetcher) open(ctx context.Context, href, accept string, v Validators) (*http.Response, *hold, error) {
 	u, err := parseHTTP(href)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := f.allowed(ctx, u); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	resp, err := f.do(ctx, u, accept, v)
+	h := &hold{f: f}
+	fail := func(err error) (*http.Response, *hold, error) {
+		h.done()
+		return nil, nil, err
+	}
+	resp, err := f.do(ctx, h, u, accept, v)
 	if err != nil {
-		return nil, err
+		return fail(err)
 	}
 	if resp.StatusCode != 429 && resp.StatusCode != 503 {
-		return resp, nil
+		return resp, h, nil
 	}
 	wait, ok := f.retryAfter(resp.Header.Get("Retry-After"))
 	if !ok {
-		return resp, nil
-	}
-	if wait > f.o.MaxRetryAfter {
-		resp.Body.Close()
-		return nil, fmt.Errorf("%w: %s asks to wait %s", ErrUnavailable, u.Host, wait)
+		return resp, h, nil
 	}
 	resp.Body.Close()
-	f.o.Sleep(wait)
+	if wait > f.o.MaxRetryAfter {
+		if f.o.StrictRobots {
+			return fail(&StopError{URL: resp.Request.URL.String(), Status: resp.StatusCode, RetryAfter: wait})
+		}
+		return fail(fmt.Errorf("%w: %s asks to wait %s", ErrUnavailable, u.Host, wait))
+	}
+	f.sleep(ctx, wait) // the host stays held: others must not ask meanwhile
 	f.touch(u.Host)
-	return f.do(ctx, u, accept, v)
+	resp, err = f.do(ctx, h, u, accept, v)
+	if err != nil {
+		return fail(err)
+	}
+	return resp, h, nil
 }
 
 /** Get requests href like Open and reads the body, which may be at most
@@ -472,10 +551,11 @@ func (f *Fetcher) Do(ctx context.Context, href string, r Request) (*Result, erro
 	if limit == 0 {
 		limit = f.o.MaxBody
 	}
-	resp, err := f.open(ctx, href, r.Accept, r.Validators)
+	resp, h, err := f.open(ctx, href, r.Accept, r.Validators)
 	if err != nil {
 		return nil, err
 	}
+	defer h.done()
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	f.touch(resp.Request.URL.Host)
@@ -498,9 +578,9 @@ func (f *Fetcher) Do(ctx context.Context, href string, r Request) (*Result, erro
 	}, nil
 }
 
-// do makes one request, after the pause.
-func (f *Fetcher) do(ctx context.Context, u *url.URL, accept string, v Validators) (*http.Response, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+// do makes one request, with its redirects, after the pause.
+func (f *Fetcher) do(ctx context.Context, h *hold, u *url.URL, accept string, v Validators) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(context.WithValue(ctx, holdKey{}, h), http.MethodGet, u.String(), nil)
 	if err != nil {
 		return nil, fmt.Errorf("%w: bad URL %q: %v", ErrData, u, err)
 	}
@@ -514,16 +594,18 @@ func (f *Fetcher) do(ctx context.Context, u *url.URL, accept string, v Validator
 	if v.LastModified != "" {
 		req.Header.Set("If-Modified-Since", v.LastModified)
 	}
-	f.wait(u.Host)
+	if err := h.to(ctx, u.Host); err != nil {
+		return nil, err
+	}
 	resp, err := f.client.Do(req)
-	f.touch(u.Host)
+	f.touch(h.host)
 	if err != nil {
 		for _, s := range []error{ErrForbidden, ErrUnavailable, ErrData} {
 			if errors.Is(err, s) {
 				return nil, err
 			}
 		}
-		return nil, fmt.Errorf("%w: %s: %v", ErrUnavailable, u, err)
+		return nil, fmt.Errorf("%w: %s: %w", ErrUnavailable, u, err)
 	}
 	return resp, nil
 }

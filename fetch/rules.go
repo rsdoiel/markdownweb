@@ -72,7 +72,8 @@ func (r *Rules) Allows(requestURI string) bool {
  *
  * Returns:
  *   *Rules — what the file says; a missing file is not an error
- *   error  — wraps ErrData (bad address) or ErrUnavailable (cannot reach)
+ *   error  — wraps ErrData (bad address) or ErrUnavailable (cannot reach); with
+ *            Options.StrictRobots a *StopError for an answer that stops
  *
  * Example:
  *   r, err := f.Rules(ctx, "https://example.org/blog/")
