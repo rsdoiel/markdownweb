@@ -1,7 +1,7 @@
 
 # Change log
 
-## v0.0.9, unreleased
+## v0.0.9, 2026-12-02
 
 - Every redirect hop waits the host's pause, redirects of `robots.txt` included.
 - Requests to a host that has a pause, or an obeyed `Crawl-delay`, are taken one at a time. `Get`, `GetIf` and `Do` hold the host until the body is read; `Open` holds it until the headers arrive. A host with no pause is asked as before.

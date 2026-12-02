@@ -14,7 +14,7 @@ maintainer:
     id: https://orcid.org/0000-0003-0900-6903
 
 repository_code: https://github.com/rsdoiel/markdownweb
-version: 0.0.8
+version: 0.0.9
 license_url: https://www.gnu.org/licenses/agpl-3.0.txt
 
 programming_language:
@@ -36,12 +36,13 @@ date_released: 2026-12-02
 About this software
 ===================
 
-## markdownweb 0.0.8
+## markdownweb 0.0.9
 
-- fetch.Fetcher.Rules and fetch.Rules: what a host's robots.txt says to the fetcher's User-Agent (found, status, Crawl-delay, allowed and disallowed paths, sitemaps, and Allows for one path), from the fetcher's one read of the file
-- fetch.Fetcher.Do and fetch.Request: a request with its own body limit, or one that is not subject to robots.txt but keeps the pause
-- fetch.Result.Header: every header of the response
-- With Options.Robots off, reading robots.txt through Rules changes nothing the fetcher does; a read of robots.txt that the caller's context cancels is no longer remembered for the host
+- Every redirect hop waits the host's pause, redirects of robots.txt included
+- Requests to a host that has a pause, or an obeyed Crawl-delay, are taken one at a time: Get, GetIf and Do hold the host until the body is read, Open until the headers arrive
+- robots.txt is read once for a host even when requests are made at the same moment
+- A cancelled context ends a wait for a host or a pause, and the error of a cancelled or failed request matches context.Canceled or its cause
+- fetch.Options.StrictRobots, fetch.StopError and fetch.ErrStopped: robots.txt is read before anything else on a host, also with Robots off, and nothing more is asked unless the answer is a 2xx, 403, 404 or 410; a 429 or 503 with a Retry-After within the bound is asked once more. Off by default
 
 ## Authors
 
