@@ -4,7 +4,7 @@
  * The code is in subpackages:
  *
  *   fetch     a polite HTTP client: pause per host, a named User-Agent,
- *             Retry-After, opt-in robots.txt
+ *             Retry-After, opt-in robots.txt and a report of what it says
  *   page      fetch a page as Markdown: BonBon's Accept header, the declared
  *             alternate link, the .md sibling, Content-Location
  *   toc       read a site's .well-known/toc.opml and find a page's neighbours

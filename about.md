@@ -14,7 +14,7 @@ maintainer:
     id: https://orcid.org/0000-0003-0900-6903
 
 repository_code: https://github.com/rsdoiel/markdownweb
-version: 0.0.7
+version: 0.0.8
 license_url: https://www.gnu.org/licenses/agpl-3.0.txt
 
 programming_language:
@@ -30,18 +30,18 @@ keywords:
   - robots.txt
   - fetcher
 
-date_released: 2026-11-28
+date_released: 2026-12-02
 ---
 
 About this software
 ===================
 
-## markdownweb 0.0.7
+## markdownweb 0.0.8
 
-- New package opensearch: Parse reads an OpenSearch 1.1 description (at most 64 KiB, no DOCTYPE or entities, the namespace required, unusable Url elements dropped); Url.Expand fills a results template (terms percent-encoded, an unknown required parameter or an address over 8,000 bytes refused); Policy and Fetch get a description restricted to the offering origin by default, or from any http(s) origin. Service, FromLinks and Discover find the search services a site offers: the page's Link headers, the search key of /.well-known/cmarkfind.json and the urlSearch key of /.well-known/bonbon.json
-- fetch.ParseLinks and fetch.Link: the response's Link headers (RFC 8288 subset), carried on fetch.Result.Links and page.Page.Links
-- fetch.Options.SameOrigin refuses a redirect to another origin (fetch.ErrCrossOrigin), off by default
-- no other behaviour change
+- fetch.Fetcher.Rules and fetch.Rules: what a host's robots.txt says to the fetcher's User-Agent (found, status, Crawl-delay, allowed and disallowed paths, sitemaps, and Allows for one path), from the fetcher's one read of the file
+- fetch.Fetcher.Do and fetch.Request: a request with its own body limit, or one that is not subject to robots.txt but keeps the pause
+- fetch.Result.Header: every header of the response
+- With Options.Robots off, reading robots.txt through Rules changes nothing the fetcher does; a read of robots.txt that the caller's context cancels is no longer remembered for the host
 
 ## Authors
 

@@ -40,8 +40,8 @@ DR-0001).</p>
 <tr>
 <td><code>fetch</code></td>
 <td>the polite HTTP client: pause per host, named User-Agent, bounded
-redirects, body size and <code>Retry-After</code>, opt-in
-<code>robots.txt</code></td>
+redirects, body size and <code>Retry-After</code>, per-request settings,
+opt-in <code>robots.txt</code> and a report of what it says</td>
 </tr>
 <tr>
 <td><code>page</code></td>
@@ -94,7 +94,8 @@ in</td>
 <p>The packages keep the behaviour they had in cmarkbrowser, except
 <code>toc.Neighbours</code>, which since v0.0.4 follows BonBon’s rule,
 <code>slug</code>, which is new in v0.0.6, and <code>opensearch</code>,
-new in v0.0.7 (see <code>CHANGES.md</code>).</p>
+new in v0.0.7. <code>fetch.Fetcher.Rules</code> and <code>Do</code> are
+new in v0.0.8 (see <code>CHANGES.md</code>).</p>
 <h2 id="related-resources">Related resources</h2>
 <ul>
 <li><a href="CHANGES.html">Change log</a></li>

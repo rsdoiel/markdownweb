@@ -79,6 +79,7 @@ type Options struct {
  *   LastModified (string) — the Last-Modified header, "" when there is none
  *   NotModified (bool) — the answer was 304 to a conditional request (GetIf)
  *   Links ([]Link) — the response's Link headers, resolved against FinalURL and bounded (ParseLinks); nil when there are none
+ *   Header (http.Header) — every header of the response, as the server sent them
  */
 type Result struct {
 	Status       int
@@ -89,7 +90,8 @@ type Result struct {
 	LastModified string
 	NotModified  bool
 	// Links are the response's Link headers (see ParseLinks), resolved against FinalURL; nil when it has none.
-	Links []Link
+	Header http.Header
+	Links  []Link
 }
 
 /** Validators are what an earlier read of a page returned, sent back so the
@@ -122,9 +124,12 @@ type Fetcher struct {
 }
 
 type hostRules struct {
-	data  *robotstxt.RobotsData
-	delay time.Duration
-	err   error // set when the host's rules cannot be used
+	data       *robotstxt.RobotsData // nil when the file could not be read
+	status     int
+	unparsable bool
+	body       []byte // kept only for a file that is unparsable
+	delay      time.Duration
+	err        error // set when the host's rules cannot be used
 }
 
 /** New returns a Fetcher.
@@ -180,7 +185,7 @@ func New(o Options) *Fetcher {
 			if err := limit(req, via); err != nil {
 				return err
 			}
-			if err := f.allowed(req.URL); err != nil {
+			if err := f.allowed(req.Context(), req.URL); err != nil {
 				return err
 			}
 			f.wait(req.URL.Host)
@@ -217,13 +222,15 @@ func sameOrigin(a, b *url.URL) bool {
 	return strings.EqualFold(a.Scheme, b.Scheme) && strings.EqualFold(a.Hostname(), b.Hostname()) && port(a) == port(b)
 }
 
-// wait sleeps until the pause (or the host's Crawl-delay, if longer) has
-// passed since the last request to host.
+// wait sleeps until the pause (or the host's Crawl-delay, if longer and robots
+// is on) has passed since the last request to host. A Crawl-delay is never
+// waited out beyond MaxCrawlDelay: only a request that skips robots.txt can
+// reach a host that asks for longer.
 func (f *Fetcher) wait(host string) {
 	f.mu.Lock()
 	delay := f.o.Pause
-	if r := f.robots[host]; r != nil && r.delay > delay {
-		delay = r.delay
+	if r := f.robots[host]; r != nil && f.o.Robots {
+		delay = max(delay, min(r.delay, f.o.MaxCrawlDelay))
 	}
 	var rem time.Duration
 	if last, ok := f.last[host]; ok && delay > 0 {
@@ -251,8 +258,9 @@ func (f *Fetcher) token() string {
 	return ua
 }
 
-// rulesFor reads and caches host's robots.txt.
-func (f *Fetcher) rulesFor(u *url.URL) *hostRules {
+// rulesFor reads and caches host's robots.txt. A read that ctx cancelled says
+// nothing about the host and is not cached.
+func (f *Fetcher) rulesFor(ctx context.Context, u *url.URL) *hostRules {
 	f.mu.Lock()
 	r, ok := f.robots[u.Host]
 	f.mu.Unlock()
@@ -261,12 +269,15 @@ func (f *Fetcher) rulesFor(u *url.URL) *hostRules {
 	}
 	r = &hostRules{}
 	defer func() {
+		if r.data == nil && ctx.Err() != nil {
+			return
+		}
 		f.mu.Lock()
 		f.robots[u.Host] = r
 		f.mu.Unlock()
 	}()
 	href := u.Scheme + "://" + u.Host + "/robots.txt"
-	req, err := http.NewRequest(http.MethodGet, href, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, href, nil)
 	if err != nil {
 		r.err = fmt.Errorf("%w: %s: %v", ErrData, href, err)
 		return r
@@ -290,8 +301,9 @@ func (f *Fetcher) rulesFor(u *url.URL) *hostRules {
 	if err != nil {
 		// A robots.txt that cannot be parsed is read as no rules: the lenient reading.
 		data, _ = robotstxt.FromStatusAndBytes(404, nil)
+		r.unparsable, r.body = true, body
 	}
-	r.data = data
+	r.data, r.status = data, res.StatusCode
 	if g := data.FindGroup(f.token()); g != nil {
 		r.delay = g.CrawlDelay
 	}
@@ -301,12 +313,16 @@ func (f *Fetcher) rulesFor(u *url.URL) *hostRules {
 	return r
 }
 
+// skipRobots marks the context of a request that is not subject to robots.txt,
+// so that its redirects are not either.
+type skipRobots struct{}
+
 // allowed reports whether u may be requested. With Robots off it always may.
-func (f *Fetcher) allowed(u *url.URL) error {
-	if !f.o.Robots {
+func (f *Fetcher) allowed(ctx context.Context, u *url.URL) error {
+	if !f.o.Robots || ctx.Value(skipRobots{}) != nil {
 		return nil
 	}
-	r := f.rulesFor(u)
+	r := f.rulesFor(ctx, u)
 	if r.err != nil {
 		return r.err
 	}
@@ -341,11 +357,11 @@ func (f *Fetcher) Open(ctx context.Context, href, accept string) (*http.Response
 }
 
 func (f *Fetcher) open(ctx context.Context, href, accept string, v Validators) (*http.Response, error) {
-	u, err := url.Parse(href)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return nil, fmt.Errorf("%w: bad URL %q", ErrData, href)
+	u, err := parseHTTP(href)
+	if err != nil {
+		return nil, err
 	}
-	if err := f.allowed(u); err != nil {
+	if err := f.allowed(ctx, u); err != nil {
 		return nil, err
 	}
 	resp, err := f.do(ctx, u, accept, v)
@@ -409,18 +425,65 @@ func (f *Fetcher) Get(ctx context.Context, href, accept string) (*Result, error)
  *   if err == nil && res.NotModified { keepStoredCopy() }
  */
 func (f *Fetcher) GetIf(ctx context.Context, href, accept string, v Validators) (*Result, error) {
-	resp, err := f.open(ctx, href, accept, v)
+	return f.Do(ctx, href, Request{Accept: accept, Validators: v})
+}
+
+/** Request is what one request asks beyond its address. A zero value is a
+ * plain Get.
+ *
+ * Fields:
+ *   Accept (string)          — the Accept header, empty for none
+ *   Validators (Validators)  — of an earlier read; empty fields are not sent
+ *   MaxBody (int64)          — bytes read from this body; 0 means Options.MaxBody
+ *   SkipRobots (bool)        — this request and its redirects are not subject to
+ *                              robots.txt, which is not read for them; the pause is kept,
+ *                              with a Crawl-delay already read, up to MaxCrawlDelay
+ *
+ * Example:
+ *   r := fetch.Request{Accept: "application/json", MaxBody: 64 << 10, SkipRobots: true}
+ */
+type Request struct {
+	Accept     string
+	Validators Validators
+	MaxBody    int64
+	SkipRobots bool
+}
+
+/** Do is Get with the settings of one request, so that one Fetcher, with its
+ * one pause per host and one read of robots.txt, can serve requests that differ.
+ *
+ * Parameters:
+ *   ctx  (context.Context) — cancels the request
+ *   href (string)          — an http or https address
+ *   r    (Request)         — see Request
+ *
+ * Returns:
+ *   *Result — the response, whatever its status
+ *   error   — as Get
+ *
+ * Example:
+ *   res, err := f.Do(ctx, "https://example.org/sitemap.xml", fetch.Request{MaxBody: 50 << 20})
+ */
+func (f *Fetcher) Do(ctx context.Context, href string, r Request) (*Result, error) {
+	if r.SkipRobots {
+		ctx = context.WithValue(ctx, skipRobots{}, true)
+	}
+	limit := r.MaxBody
+	if limit == 0 {
+		limit = f.o.MaxBody
+	}
+	resp, err := f.open(ctx, href, r.Accept, r.Validators)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, f.o.MaxBody+1))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	f.touch(resp.Request.URL.Host)
 	if err != nil {
 		return nil, fmt.Errorf("%w: reading %s: %v", ErrUnavailable, href, err)
 	}
-	if int64(len(body)) > f.o.MaxBody {
-		return nil, fmt.Errorf("%w: %s is over %d bytes", ErrTooLarge, href, f.o.MaxBody)
+	if int64(len(body)) > limit {
+		return nil, fmt.Errorf("%w: %s is over %d bytes", ErrTooLarge, href, limit)
 	}
 	return &Result{
 		Status:       resp.StatusCode,
@@ -431,6 +494,7 @@ func (f *Fetcher) GetIf(ctx context.Context, href, accept string, v Validators) 
 		LastModified: resp.Header.Get("Last-Modified"),
 		NotModified:  resp.StatusCode == http.StatusNotModified,
 		Links:        ParseLinks(resp.Header.Values("Link"), resp.Request.URL),
+		Header:       resp.Header,
 	}, nil
 }
 

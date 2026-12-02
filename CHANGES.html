@@ -21,6 +21,23 @@
 </nav>
 <section id="main-content">
 <h1 id="change-log">Change log</h1>
+<h2 id="v0.0.8-2026-12-02">v0.0.8, 2026-12-02</h2>
+<ul>
+<li><code>fetch.Fetcher.Rules</code> and <code>fetch.Rules</code>: what
+a host’s <code>robots.txt</code> says to the fetcher’s User-Agent:
+found, status, <code>Crawl-delay</code>, allowed and disallowed paths,
+sitemaps, and <code>Allows</code> for one path. It is the fetcher’s one
+read of the file, and the group is the one the fetcher obeys.</li>
+<li><code>fetch.Fetcher.Do</code> and <code>fetch.Request</code>: a
+request with its own body limit, or one that is not subject to
+<code>robots.txt</code> but keeps the pause, so one fetcher can serve
+requests that differ.</li>
+<li><code>fetch.Result.Header</code>: every header of the response.</li>
+<li>With <code>Options.Robots</code> off, a <code>robots.txt</code> read
+through <code>Rules</code> changes nothing the fetcher does. A read of
+<code>robots.txt</code> that the caller’s context cancels is no longer
+remembered for the host.</li>
+</ul>
 <h2 id="v0.0.7-2026-11-28">v0.0.7, 2026-11-28</h2>
 <ul>
 <li><code>opensearch.Service</code>, <code>FromLinks</code> and

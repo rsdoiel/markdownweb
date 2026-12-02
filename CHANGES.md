@@ -1,6 +1,13 @@
 
 # Change log
 
+## v0.0.8, 2026-12-02
+
+- `fetch.Fetcher.Rules` and `fetch.Rules`: what a host's `robots.txt` says to the fetcher's User-Agent: found, status, `Crawl-delay`, allowed and disallowed paths, sitemaps, and `Allows` for one path. It is the fetcher's one read of the file, and the group is the one the fetcher obeys.
+- `fetch.Fetcher.Do` and `fetch.Request`: a request with its own body limit, or one that is not subject to `robots.txt` but keeps the pause, so one fetcher can serve requests that differ.
+- `fetch.Result.Header`: every header of the response.
+- With `Options.Robots` off, a `robots.txt` read through `Rules` changes nothing the fetcher does. A read of `robots.txt` that the caller's context cancels is no longer remembered for the host.
+
 ## v0.0.7, 2026-11-28
 
 - `opensearch.Service`, `FromLinks` and `Discover`: the search services a site offers, in order of preference: the page's `Link` headers (no request), the `search` key of `/.well-known/cmarkfind.json`, and the `urlSearch` key of `/.well-known/bonbon.json` (a Markdown search with `?q=` appended). The files are read from the site root, once each, at most 64 KiB; a missing file is not an error and a bad one is reported while the others are still used. A restricted policy drops a service on another origin; `AnyOrigin` keeps it, marked `CrossOrigin`. A description is never requested by `Discover`.
