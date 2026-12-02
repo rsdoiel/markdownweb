@@ -21,6 +21,16 @@
 </nav>
 <section id="main-content">
 <h1 id="change-log">Change log</h1>
+<h2 id="v0.0.10-2026-12-02">v0.0.10, 2026-12-02</h2>
+<ul>
+<li><code>toc.Finder.Watch</code>: told what came of every outline
+request <code>Pages</code> makes, with what the fetcher returned. A
+non-nil answer ends the walk: no further request, and <code>Pages</code>
+returns that error as it is, not as <code>ErrNoOutline</code>, with the
+pages listed so far and <code>Complete</code> false. Nil by default,
+when an include that fails is only skipped. For a crawler that must stop
+when a server says to.</li>
+</ul>
 <h2 id="v0.0.9-2026-12-02">v0.0.9, 2026-12-02</h2>
 <ul>
 <li>Every redirect hop waits the host’s pause, redirects of

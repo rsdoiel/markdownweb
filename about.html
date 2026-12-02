@@ -21,23 +21,12 @@
 </nav>
 <section id="main-content">
 <h1 id="about-this-software">About this software</h1>
-<h2 id="markdownweb-0.0.9">markdownweb 0.0.9</h2>
+<h2 id="markdownweb-0.0.10">markdownweb 0.0.10</h2>
 <ul>
-<li>Every redirect hop waits the host’s pause, redirects of robots.txt
-included</li>
-<li>Requests to a host that has a pause, or an obeyed Crawl-delay, are
-taken one at a time: Get, GetIf and Do hold the host until the body is
-read, Open until the headers arrive</li>
-<li>robots.txt is read once for a host even when requests are made at
-the same moment</li>
-<li>A cancelled context ends a wait for a host or a pause, and the error
-of a cancelled or failed request matches context.Canceled or its
-cause</li>
-<li>fetch.Options.StrictRobots, fetch.StopError and fetch.ErrStopped:
-robots.txt is read before anything else on a host, also with Robots off,
-and nothing more is asked unless the answer is a 2xx, 403, 404 or 410; a
-429 or 503 with a Retry-After within the bound is asked once more. Off
-by default</li>
+<li>toc.Finder.Watch: told what came of every outline request Pages
+makes; a non-nil answer ends the walk with no further request, and Pages
+returns that error as it is, not as ErrNoOutline, with the pages listed
+so far and Complete false. Nil by default</li>
 </ul>
 <h2 id="authors">Authors</h2>
 <ul>
