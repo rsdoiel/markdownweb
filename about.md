@@ -14,7 +14,7 @@ maintainer:
     id: https://orcid.org/0000-0003-0900-6903
 
 repository_code: https://github.com/rsdoiel/markdownweb
-version: 0.0.9
+version: 0.0.10
 license_url: https://www.gnu.org/licenses/agpl-3.0.txt
 
 programming_language:
@@ -36,13 +36,9 @@ date_released: 2026-12-02
 About this software
 ===================
 
-## markdownweb 0.0.9
+## markdownweb 0.0.10
 
-- Every redirect hop waits the host's pause, redirects of robots.txt included
-- Requests to a host that has a pause, or an obeyed Crawl-delay, are taken one at a time: Get, GetIf and Do hold the host until the body is read, Open until the headers arrive
-- robots.txt is read once for a host even when requests are made at the same moment
-- A cancelled context ends a wait for a host or a pause, and the error of a cancelled or failed request matches context.Canceled or its cause
-- fetch.Options.StrictRobots, fetch.StopError and fetch.ErrStopped: robots.txt is read before anything else on a host, also with Robots off, and nothing more is asked unless the answer is a 2xx, 403, 404 or 410; a 429 or 503 with a Retry-After within the bound is asked once more. Off by default
+- toc.Finder.Watch: told what came of every outline request Pages makes; a non-nil answer ends the walk with no further request, and Pages returns that error as it is, not as ErrNoOutline, with the pages listed so far and Complete false. Nil by default
 
 ## Authors
 

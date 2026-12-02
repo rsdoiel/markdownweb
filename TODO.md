@@ -2,13 +2,14 @@
 
 ## v0.0.10: let the caller of `toc.Finder.Pages` stop the walk
 
-- [ ] A table-of-contents walk goes on past a server that says to stop. Reproduced with v0.0.9 and `StrictRobots`: the starting outline has five includes that each answer 429; all five are requested, the walk returns no error, and the caller never sees a status (each include is only `Skip{Reason: SkipUnavailable}`).
-- [ ] A starting outline that answers 429 or 503 comes back as `ErrNoOutline`, so a caller reads "no table of contents" where the server said to stop.
-- [ ] Cause, in `toc/pages.go`: `Pages` gives the walker a `read` function that turns every status other than 200, and every fetch error, into a `readResult` with a skip reason. `walker.include` records the skip and goes on; only `walker.run` returns an error, and only for the starting outline. With `StrictRobots` the fetcher returns a `*fetch.StopError` for a 429 or 503 whose `Retry-After` is too long, and the response itself when there is none; the walk drops both. The fetcher does not refuse later requests after such an answer.
-- [ ] When ending the walk: `walker.stopped` (set today at the page limit) already halts `walker.visit` at the next entry; `walker.run` must also return the error and leave `Complete` false.
-- [ ] Proposed: an exported field on `Finder`, `Watch func(address string, res *fetch.Result, err error) error`. `Pages` calls it after every outline request, the starting one and each include, with what the fetcher returned. A non-nil answer ends the walk: no further request, and `Pages` returns that error as it is, not wrapped in `ErrNoOutline`, with the partial `Listing` and `Complete` false. A nil `Watch` keeps today's behaviour.
-- [ ] Tests first, at a fake server: a stop on the starting outline; a stop on the second of several includes (no later request, nested includes too); the error matches what `Watch` returned and not `ErrNoOutline`; `Watch` also hears of a transport error and of a robots.txt refusal; no call for an include that is not requested (other host, loop, depth, file limit); nil `Watch` unchanged.
-- [ ] Doc block and `CHANGES.md`; then release prep for v0.0.10.
+- [x] A table-of-contents walk goes on past a server that says to stop. Reproduced with v0.0.9 and `StrictRobots`: the starting outline has five includes that each answer 429; all five are requested, the walk returns no error, and the caller never sees a status (each include is only `Skip{Reason: SkipUnavailable}`).
+- [x] A starting outline that answers 429 or 503 comes back as `ErrNoOutline`, so a caller reads "no table of contents" where the server said to stop.
+- [x] Cause, in `toc/pages.go`: `Pages` gives the walker a `read` function that turns every status other than 200, and every fetch error, into a `readResult` with a skip reason. `walker.include` records the skip and goes on; only `walker.run` returns an error, and only for the starting outline. With `StrictRobots` the fetcher returns a `*fetch.StopError` for a 429 or 503 whose `Retry-After` is too long, and the response itself when there is none; the walk drops both. The fetcher does not refuse later requests after such an answer.
+- [x] When ending the walk: `walker.stopped` (set today at the page limit) already halts `walker.visit` at the next entry; `walker.run` must also return the error and leave `Complete` false.
+- [x] Proposed: an exported field on `Finder`, `Watch func(address string, res *fetch.Result, err error) error`. `Pages` calls it after every outline request, the starting one and each include, with what the fetcher returned. A non-nil answer ends the walk: no further request, and `Pages` returns that error as it is, not wrapped in `ErrNoOutline`, with the partial `Listing` and `Complete` false. A nil `Watch` keeps today's behaviour.
+- [x] Tests first, at a fake server: a stop on the starting outline; a stop on the second of several includes (no later request, nested includes too); the error matches what `Watch` returned and not `ErrNoOutline`; `Watch` also hears of a transport error and of a robots.txt refusal; no call for an include that is not requested (other host, loop, depth, file limit); nil `Watch` unchanged.
+- [x] Doc block and `CHANGES.md`; release prep for v0.0.10.
+- [ ] Release v0.0.10, then pin it in cmarkfind.
 
 ## Other
 

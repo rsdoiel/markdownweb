@@ -66,6 +66,30 @@ type fetched struct {
  *   r := f.Lookup(ctx, "https://example.org/blog/a.html")
  */
 type Finder struct {
+	/** Watch, when set, is told what came of every outline request Pages makes,
+	 * the starting one and each include: the address asked, and what the
+	 * fetcher returned (res is nil with an error). A non-nil answer ends the
+	 * walk: nothing more is requested, and Pages returns that error as it is,
+	 * with the pages listed so far and Complete false. It is not called for an
+	 * include that is not requested (another host, a loop, a repeat, a limit),
+	 * nor by Lookup, Includes or PagesLocal. Set it before the walk starts.
+	 *
+	 * Parameters:
+	 *   address (string)    — the outline that was asked for
+	 *   res (*fetch.Result) — the answer, nil with an error
+	 *   err (error)         — the fetcher's error
+	 *
+	 * Returns:
+	 *   error — nil to go on, anything else to end the walk
+	 *
+	 * Example:
+	 *   f.Watch = func(address string, res *fetch.Result, err error) error {
+	 *       if err == nil && res.Status == 429 { return fetch.ErrStopped }
+	 *       return nil
+	 *   }
+	 */
+	Watch func(address string, res *fetch.Result, err error) error
+
 	fetcher *fetch.Fetcher // nil: whatever page.Fetcher() is at the time of each request
 	mu      sync.Mutex
 	cache   map[string]*fetched

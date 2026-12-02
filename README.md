@@ -20,7 +20,7 @@ go get github.com/rsdoiel/markdownweb
 
 Requires Go 1.27.4 or later, `github.com/rsdoiel/frontmatter`, `github.com/rsdoiel/opml`, `github.com/temoto/robotstxt` and `golang.org/x/net`. No Charm, no SQLite, no cgo.
 
-The packages keep the behaviour they had in cmarkbrowser, except `toc.Neighbours`, which since v0.0.4 follows BonBon's rule, `slug`, which is new in v0.0.6, and `opensearch`, new in v0.0.7. `fetch.Fetcher.Rules` and `Do` are new in v0.0.8. Since v0.0.9 requests to a host with a pause are taken one at a time and redirects wait it, and `fetch.Options.StrictRobots` is new (see `CHANGES.md`).
+The packages keep the behaviour they had in cmarkbrowser, except `toc.Neighbours`, which since v0.0.4 follows BonBon's rule, `slug`, which is new in v0.0.6, and `opensearch`, new in v0.0.7. `fetch.Fetcher.Rules` and `Do` are new in v0.0.8. Since v0.0.9 requests to a host with a pause are taken one at a time and redirects wait it, and `fetch.Options.StrictRobots` is new. `toc.Finder.Watch` is new in v0.0.10 (see `CHANGES.md`).
 
 ## Related resources
 

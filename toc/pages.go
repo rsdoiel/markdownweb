@@ -157,10 +157,13 @@ type Listing struct {
  *   lim (Limits) — the bounds; the zero value is the defaults
  *
  * Returns:
- *   *Listing — the pages and what was skipped
- *   error — only when the starting outline could not be read: ErrNoOutline,
+ *   *Listing — the pages and what was skipped; nil with an error, except one
+ *     from Watch, where it is what was listed before the stop, not Complete
+ *   error — when the starting outline could not be read: ErrNoOutline,
  *     fetch.ErrForbidden, fetch.ErrUnavailable or fetch.ErrData (a bad
- *     address), fetch.ErrTooLarge
+ *     address), fetch.ErrTooLarge; or what the Finder's Watch ended the walk
+ *     with. Without a Watch, an include that fails is only in Skipped,
+ *     whatever the server said
  *
  * Example:
  *   l, err := toc.NewFinder().Pages(ctx, "https://example.org/.well-known/toc.opml", toc.Limits{})
@@ -178,6 +181,9 @@ func (f *Finder) Pages(ctx context.Context, tocURL string, lim Limits) (*Listing
 	}
 	w.read = func(address string) readResult {
 		res, err := f.fx().Get(ctx, address, accept)
+		if f.Watch != nil {
+			w.halt = f.Watch(address, res, err)
+		}
 		if err != nil {
 			reason := SkipUnavailable
 			switch {
@@ -323,6 +329,7 @@ type walker struct {
 	onPath   map[string]bool
 	seenPage map[string]bool
 	stopped  bool
+	halt     error // what Finder.Watch ended the walk with
 }
 
 func (f *Finder) newWalker(ctx context.Context, lim Limits) *walker {
@@ -357,6 +364,10 @@ func (w *walker) run(start, event string) (*Listing, error) {
 	}()
 	w.files++
 	res := w.read(start)
+	if w.halt != nil {
+		runErr = w.halt
+		return w.out, w.halt
+	}
 	if res.doc == nil {
 		runErr = res.err
 		return nil, res.err
@@ -370,6 +381,10 @@ func (w *walker) run(start, event string) (*Listing, error) {
 			w.origin = publishedOrigin(res.doc)
 		}
 		w.visit(res.doc, res.toc, 0)
+	}
+	if w.halt != nil {
+		runErr = w.halt
+		return w.out, w.halt
 	}
 	w.out.Complete = true
 	for _, s := range w.out.Skipped {
@@ -501,6 +516,12 @@ func (w *walker) include(address string, depth int) {
 	res := w.read(display)
 	if res.doc == nil {
 		w.skip(address, res.reason)
+	}
+	if w.halt != nil {
+		w.stopped = true
+		return
+	}
+	if res.doc == nil {
 		return
 	}
 	if w.bytes+res.size > w.bytesCap() {

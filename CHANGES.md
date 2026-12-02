@@ -1,6 +1,10 @@
 
 # Change log
 
+## v0.0.10, 2026-12-02
+
+- `toc.Finder.Watch`: told what came of every outline request `Pages` makes, with what the fetcher returned. A non-nil answer ends the walk: no further request, and `Pages` returns that error as it is, not as `ErrNoOutline`, with the pages listed so far and `Complete` false. Nil by default, when an include that fails is only skipped. For a crawler that must stop when a server says to.
+
 ## v0.0.9, 2026-12-02
 
 - Every redirect hop waits the host's pause, redirects of `robots.txt` included.
