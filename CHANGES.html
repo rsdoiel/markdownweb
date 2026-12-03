@@ -21,6 +21,34 @@
 </nav>
 <section id="main-content">
 <h1 id="change-log">Change log</h1>
+<h2 id="v0.0.11-2026-12-03">v0.0.11, 2026-12-03</h2>
+<ul>
+<li>A local site reached through a symbolic link is read:
+<code>toc.Finder.PagesLocal</code> refused its table of contents as
+outside the site root, and <code>LookupLocal</code> found none. On macOS
+every temporary folder is such a path. The paths given back are under
+the root as the caller gave it.</li>
+<li>A 429 or 503 ends a walk of tables of contents: nothing more is
+asked. <code>toc.Finder.Lookup</code> went on to the next include and
+folder; it now says why in <code>Result.Err</code>, which matches
+<code>fetch.ErrStopped</code>, and does not remember the answer, so a
+later lookup asks again. <code>Mirrors</code> stops likewise.
+<code>Pages</code> without a <code>Watch</code> skipped such an include
+and went on; it now returns the partial listing and an error matching
+<code>fetch.ErrStopped</code>, also for the starting outline, which was
+<code>ErrNoOutline</code>. With a <code>Watch</code> the caller decides,
+as before.</li>
+<li><code>fetch.Fetcher.NewRun</code>: a fetcher for another run of the
+same program, which reads <code>robots.txt</code> again and remembers no
+stop, and shares the pace of the one it came from. For a long-running
+service that answers searches.</li>
+<li>A context cancelled while a body is being read is no longer lost:
+the error of <code>fetch.Fetcher.Get</code>, <code>GetIf</code> and
+<code>Do</code>, of <code>page.Fetch</code>, <code>FetchReader</code>
+and <code>FetchOther</code>, and of <code>opensearch.Discover</code>
+reading a site’s files, matches <code>context.Canceled</code> as well as
+<code>ErrUnavailable</code>.</li>
+</ul>
 <h2 id="v0.0.10-2026-12-02">v0.0.10, 2026-12-02</h2>
 <ul>
 <li><code>toc.Finder.Watch</code>: told what came of every outline

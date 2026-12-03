@@ -9,7 +9,7 @@
 - [x] Proposed: an exported field on `Finder`, `Watch func(address string, res *fetch.Result, err error) error`. `Pages` calls it after every outline request, the starting one and each include, with what the fetcher returned. A non-nil answer ends the walk: no further request, and `Pages` returns that error as it is, not wrapped in `ErrNoOutline`, with the partial `Listing` and `Complete` false. A nil `Watch` keeps today's behaviour.
 - [x] Tests first, at a fake server: a stop on the starting outline; a stop on the second of several includes (no later request, nested includes too); the error matches what `Watch` returned and not `ErrNoOutline`; `Watch` also hears of a transport error and of a robots.txt refusal; no call for an include that is not requested (other host, loop, depth, file limit); nil `Watch` unchanged.
 - [x] Doc block and `CHANGES.md`; release prep for v0.0.10.
-- [ ] Release v0.0.10, then pin it in cmarkfind.
+- [x] Release v0.0.10, then pin it in cmarkfind.
 
 ## v0.0.11: a cancelled read must say it was cancelled
 

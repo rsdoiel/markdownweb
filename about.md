@@ -14,7 +14,7 @@ maintainer:
     id: https://orcid.org/0000-0003-0900-6903
 
 repository_code: https://github.com/rsdoiel/markdownweb
-version: 0.0.10
+version: 0.0.11
 license_url: https://www.gnu.org/licenses/agpl-3.0.txt
 
 programming_language:
@@ -30,15 +30,18 @@ keywords:
   - robots.txt
   - fetcher
 
-date_released: 2026-12-02
+date_released: 2026-12-03
 ---
 
 About this software
 ===================
 
-## markdownweb 0.0.10
+## markdownweb 0.0.11
 
-- toc.Finder.Watch: told what came of every outline request Pages makes; a non-nil answer ends the walk with no further request, and Pages returns that error as it is, not as ErrNoOutline, with the pages listed so far and Complete false. Nil by default
+- A local site reached through a symbolic link is read: toc.Finder.PagesLocal refused its table of contents and LookupLocal found none (every temporary folder on macOS is such a path)
+- A 429 or 503 ends a walk of tables of contents: Lookup, Mirrors and Pages without a Watch ask nothing more; Lookup says why in Result.Err, and Pages returns the partial listing with an error matching fetch.ErrStopped
+- fetch.Fetcher.NewRun: a fetcher for another run of the same program, which reads robots.txt again, remembers no stop and shares the pace
+- A context cancelled while a body is being read matches context.Canceled as well as ErrUnavailable, in fetch, page and opensearch
 
 ## Authors
 

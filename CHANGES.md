@@ -1,7 +1,7 @@
 
 # Change log
 
-## v0.0.11, unreleased
+## v0.0.11, 2026-12-03
 
 - A local site reached through a symbolic link is read: `toc.Finder.PagesLocal` refused its table of contents as outside the site root, and `LookupLocal` found none. On macOS every temporary folder is such a path. The paths given back are under the root as the caller gave it.
 - A 429 or 503 ends a walk of tables of contents: nothing more is asked. `toc.Finder.Lookup` went on to the next include and folder; it now says why in `Result.Err`, which matches `fetch.ErrStopped`, and does not remember the answer, so a later lookup asks again. `Mirrors` stops likewise. `Pages` without a `Watch` skipped such an include and went on; it now returns the partial listing and an error matching `fetch.ErrStopped`, also for the starting outline, which was `ErrNoOutline`. With a `Watch` the caller decides, as before.

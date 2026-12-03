@@ -6,11 +6,11 @@
   "codeRepository": "https://github.com/rsdoiel/markdownweb",
   "issueTracker": "https://github.com/rsdoiel/markdownweb/issues",
   "license": "https://www.gnu.org/licenses/agpl-3.0.txt",
-  "version": "0.0.10",
+  "version": "0.0.11",
   "developmentStatus": "wip",
-  "releaseNotes": "- toc.Finder.Watch: told what came of every outline request Pages makes; a non-nil answer ends the walk with no further request, and Pages returns that error as it is, not as ErrNoOutline, with the pages listed so far and Complete false. Nil by default",
+  "releaseNotes": "- A local site reached through a symbolic link is read: toc.Finder.PagesLocal refused its table of contents and LookupLocal found none (every temporary folder on macOS is such a path)\n- A 429 or 503 ends a walk of tables of contents: Lookup, Mirrors and Pages without a Watch ask nothing more; Lookup says why in Result.Err, and Pages returns the partial listing with an error matching fetch.ErrStopped\n- fetch.Fetcher.NewRun: a fetcher for another run of the same program, which reads robots.txt again, remembers no stop and shares the pace\n- A context cancelled while a body is being read matches context.Canceled as well as ErrUnavailable, in fetch, page and opensearch",
   "dateCreated": "2026-11-26",
-  "dateModified": "2026-12-02",
+  "dateModified": "2026-12-03",
   "copyrightYear": 2026,
   "copyrightHolder": "R. S. Doiel",
   "programmingLanguage": [
@@ -55,5 +55,5 @@
       "email": "rsdoiel@gmail.com"
     }
   ],
-  "datePublished": "2026-12-02"
+  "datePublished": "2026-12-03"
 }
