@@ -13,7 +13,12 @@
 
 ## v0.0.11: a cancelled read must say it was cancelled
 
-- [x] A context cancelled while a response body is being read is lost: the cause was formatted with `%v` or `%s` in `fetch.Fetcher.Do`, in `page.Fetch`, `FetchReader` and `FetchOther`, and in `opensearch` `readFile`, so the error matched `ErrUnavailable` but not `context.Canceled`. Seen on HEAD (5243871), 2026-12-03; fixed that day, uncommitted, with a `cancel_test.go` in each of the three packages. `toc/pages.go` was checked: its `%v` places are local files and parse errors.
+- [x] A context cancelled while a response body is being read is lost: the cause was formatted with `%v` or `%s` in `fetch.Fetcher.Do`, in `page.Fetch`, `FetchReader` and `FetchOther`, and in `opensearch` `readFile`, so the error matched `ErrUnavailable` but not `context.Canceled`. Seen on HEAD (5243871), 2026-12-03; fixed that day, with a `cancel_test.go` in each of the three packages. `toc/pages.go` was checked: its `%v` places are local files and parse errors.
+
+## v0.0.11: a busy site ends a walk
+
+- [x] (2026-12-03) `toc.Finder.Lookup`, `Mirrors` and `Pages` without a `Watch` went on asking after a 429 or 503. Reproduced in `toc/stop_test.go` and fixed.
+- [ ] `Lookup` and `Mirrors` use the program's fetcher as it is; cmarkbrowser's asks for no pause and does not read `robots.txt`. To measure, then decide.
 
 ## Other
 

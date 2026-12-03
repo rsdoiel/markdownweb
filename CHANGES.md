@@ -3,6 +3,7 @@
 
 ## v0.0.11, unreleased
 
+- A 429 or 503 ends a walk of tables of contents: nothing more is asked. `toc.Finder.Lookup` went on to the next include and folder; it now says why in `Result.Err`, which matches `fetch.ErrStopped`, and does not remember the answer, so a later lookup asks again. `Mirrors` stops likewise. `Pages` without a `Watch` skipped such an include and went on; it now returns the partial listing and an error matching `fetch.ErrStopped`, also for the starting outline, which was `ErrNoOutline`. With a `Watch` the caller decides, as before.
 - `fetch.Fetcher.NewRun`: a fetcher for another run of the same program, which reads `robots.txt` again and remembers no stop, and shares the pace of the one it came from. For a long-running service that answers searches.
 - A context cancelled while a body is being read is no longer lost: the error of `fetch.Fetcher.Get`, `GetIf` and `Do`, of `page.Fetch`, `FetchReader` and `FetchOther`, and of `opensearch.Discover` reading a site's files, matches `context.Canceled` as well as `ErrUnavailable`.
 

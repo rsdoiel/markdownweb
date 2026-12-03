@@ -158,12 +158,14 @@ type Listing struct {
  *
  * Returns:
  *   *Listing — the pages and what was skipped; nil with an error, except one
- *     from Watch, where it is what was listed before the stop, not Complete
+ *     from Watch or a stop, where it is what was listed before it, not
+ *     Complete
  *   error — when the starting outline could not be read: ErrNoOutline,
  *     fetch.ErrForbidden, fetch.ErrUnavailable or fetch.ErrData (a bad
  *     address), fetch.ErrTooLarge; or what the Finder's Watch ended the walk
- *     with. Without a Watch, an include that fails is only in Skipped,
- *     whatever the server said
+ *     with. Without a Watch, a 429 or 503 for any outline, or a stop of the
+ *     fetcher, ends the walk with an error matching fetch.ErrStopped, and an
+ *     include that fails otherwise is only in Skipped
  *
  * Example:
  *   l, err := toc.NewFinder().Pages(ctx, "https://example.org/.well-known/toc.opml", toc.Limits{})
@@ -183,6 +185,8 @@ func (f *Finder) Pages(ctx context.Context, tocURL string, lim Limits) (*Listing
 		res, err := f.fx().Get(ctx, address, accept)
 		if f.Watch != nil {
 			w.halt = f.Watch(address, res, err)
+		} else {
+			w.halt = stopFrom(address, res, err)
 		}
 		if err != nil {
 			reason := SkipUnavailable

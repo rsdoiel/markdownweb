@@ -37,7 +37,8 @@ const accept = "text/x-opml, application/xml;q=0.9, text/xml;q=0.9, */*;q=0.1"
  *     answers; Prev and Next are their first
  *   TOC (string) — the table of contents that listed the page
  *   Found (bool) — some table of contents lists the page
- *   Err (error) — reserved for a failure that is not "there is no table of contents"
+ *   Err (error) — the lookup was ended by a site that said to stop (a 429 or
+ *     503, or a stop of the fetcher); it matches fetch.ErrStopped
  *
  * Example:
  *   r := toc.NewFinder().Lookup(ctx, "https://example.org/a.html")
@@ -49,7 +50,7 @@ type Result struct {
 	Found      bool     // some table of contents lists the page
 	Before     []string // candidates for Prev, nearest first (Stops)
 	After      []string
-	Err        error // reserved for a failure that is not "there is no table of contents"
+	Err        error // a site said to stop; matches fetch.ErrStopped
 }
 
 type fetched struct {
@@ -162,7 +163,9 @@ func candidates(page string) []string {
  * site root first, then the folders above the page, nearest first, and takes
  * the first table of contents that lists the page, and merges the outlines it includes from the same host.
  * A site with no table of contents, a file that is not an outline, a page that
- * is not listed: all give Found false, not an error.
+ * is not listed: all give Found false, not an error. A 429 or 503 for any
+ * outline ends the lookup, with nothing more asked, and is in Result.Err; it is
+ * not remembered, so a later Lookup asks that address again.
  *
  * Parameters:
  *   ctx (context.Context) — cancellation, and the debug logger
@@ -183,7 +186,11 @@ func (f *Finder) Lookup(ctx context.Context, page string) Result {
 	for _, c := range cands {
 		probes++
 		budget := maxFetches
-		doc := f.get(ctx, c, map[string]bool{}, 0, &budget)
+		doc, stop := f.get(ctx, c, map[string]bool{}, 0, &budget)
+		if stop != nil {
+			res.Err = stop
+			break
+		}
 		if doc == nil {
 			continue
 		}
@@ -197,22 +204,27 @@ func (f *Finder) Lookup(ctx context.Context, page string) Result {
 }
 
 // get returns the outline at address with its same-host includes merged, or
-// nil when there is none. Everything fetched is cached, including failures.
-func (f *Finder) get(ctx context.Context, address string, inProgress map[string]bool, depth int, budget *int) *Doc {
+// nil when there is none. What is fetched is cached, failures too.
+// A site that says to stop is the exception: the error says why, and neither
+// that answer nor an outline whose includes it left unread is cached.
+func (f *Finder) get(ctx context.Context, address string, inProgress map[string]bool, depth int, budget *int) (*Doc, error) {
 	f.mu.Lock()
 	if c, ok := f.cache[address]; ok {
 		f.mu.Unlock()
-		return c.doc
+		return c.doc, nil
 	}
 	f.mu.Unlock()
 	if inProgress[address] || *budget <= 0 {
-		return nil // an include loop, or too many fetches for one lookup
+		return nil, nil // an include loop, or too many fetches for one lookup
 	}
 	*budget--
 	inProgress[address] = true
 	defer delete(inProgress, address)
 
-	doc := f.fetch(ctx, address)
+	doc, stop := f.fetch(ctx, address)
+	if stop != nil {
+		return nil, stop
+	}
 	var incs []string
 	if doc != nil {
 		incs = doc.Includes()
@@ -224,7 +236,11 @@ func (f *Finder) get(ctx context.Context, address string, inProgress map[string]
 			if err != nil || base == nil || u.Host != base.Host || u.Scheme != base.Scheme {
 				continue // an include on another host is not followed
 			}
-			if child := f.get(ctx, inc, inProgress, depth+1, budget); child != nil {
+			child, stop := f.get(ctx, inc, inProgress, depth+1, budget)
+			if stop != nil {
+				return nil, stop
+			}
+			if child != nil {
 				doc.Splice(inc, child)
 			}
 		}
@@ -232,11 +248,12 @@ func (f *Finder) get(ctx context.Context, address string, inProgress map[string]
 	f.mu.Lock()
 	f.cache[address] = &fetched{doc: doc, incs: incs}
 	f.mu.Unlock()
-	return doc
+	return doc, nil
 }
 
-// fetch reads and parses one table of contents; nil for any failure.
-func (f *Finder) fetch(ctx context.Context, address string) *Doc {
+// fetch reads and parses one table of contents; nil for any failure, with an
+// error when the failure says to stop.
+func (f *Finder) fetch(ctx context.Context, address string) (*Doc, error) {
 	log := debuglog.FromContext(ctx)
 	start := time.Now()
 	status, size, entries, includes := 0, 0, 0, 0
@@ -246,22 +263,24 @@ func (f *Finder) fetch(ctx context.Context, address string) *Doc {
 		log.Event("toc.fetch", "url", address, "status", status, "bytes", size, "entries", entries, "includes", includes, "ms", time.Since(start), "err", err)
 	}()
 	res, e := f.fx().Get(ctx, address, accept)
+	stop := stopFrom(address, res, e)
 	if e != nil {
 		err = e
-		return nil
+		return nil, stop
 	}
 	status, size = res.Status, len(res.Body)
 	if res.Status != http.StatusOK {
-		return nil
+		err = stop
+		return nil, stop
 	}
 	if len(res.Body) > maxTOC {
 		err = fmt.Errorf("larger than %d bytes", maxTOC)
-		return nil
+		return nil, nil
 	}
 	doc, err = Parse(res.Body, res.FinalURL)
 	if err != nil {
-		return nil
+		return nil, nil
 	}
 	entries, includes = len(doc.Entries()), len(doc.Includes())
-	return doc
+	return doc, nil
 }

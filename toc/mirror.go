@@ -103,8 +103,8 @@ func (f *Finder) Mirrors(ctx context.Context, page string) []Mirror {
 	}
 	root := cands[0]
 	budget := maxFetches
-	doc := f.get(ctx, root, map[string]bool{}, 0, &budget)
-	if doc == nil {
+	doc, stop := f.get(ctx, root, map[string]bool{}, 0, &budget)
+	if stop != nil || doc == nil {
 		return nil
 	}
 	base, _ := url.Parse(root)
@@ -127,7 +127,11 @@ func (f *Finder) Mirrors(ctx context.Context, page string) []Mirror {
 			continue
 		}
 		seen[folder] = true
-		if orig := f.mirrorOf(ctx, folder+".well-known/bonbon.json"); orig != "" {
+		orig, stop := f.mirrorOf(ctx, folder+".well-known/bonbon.json")
+		if stop != nil {
+			break // nothing more is asked of a site that says to stop
+		}
+		if orig != "" {
 			out = append(out, Mirror{Original: orig, Folder: folder})
 		}
 	}
@@ -136,12 +140,13 @@ func (f *Finder) Mirrors(ctx context.Context, page string) []Mirror {
 }
 
 // mirrorOf reads one bonbon.json and returns its urlMirrorOf, or "" for any
-// failure or a value that is not a string.
-func (f *Finder) mirrorOf(ctx context.Context, address string) string {
+// failure or a value that is not a string. An answer that says to stop is the
+// error, and is not remembered.
+func (f *Finder) mirrorOf(ctx context.Context, address string) (_ string, stop error) {
 	f.mu.Lock()
 	if v, ok := f.mirrors[address]; ok {
 		f.mu.Unlock()
-		return v
+		return v, nil
 	}
 	f.mu.Unlock()
 	log := debuglog.FromContext(ctx)
@@ -149,27 +154,33 @@ func (f *Finder) mirrorOf(ctx context.Context, address string) string {
 	status, result := 0, ""
 	var err error
 	defer func() {
-		f.mu.Lock()
-		f.mirrors[address] = result
-		f.mu.Unlock()
+		if stop == nil {
+			f.mu.Lock()
+			f.mirrors[address] = result
+			f.mu.Unlock()
+		}
 		log.Event("mirror.fetch", "url", address, "status", status, "mirror_of", result, "ms", time.Since(start), "err", err)
 	}()
 	res, e := f.fx().Get(ctx, address, "application/json")
+	if stop = stopFrom(address, res, e); stop != nil {
+		err = stop
+		return "", stop
+	}
 	if e != nil {
 		err = e
-		return ""
+		return "", nil
 	}
 	status = res.Status
 	if status != http.StatusOK || len(res.Body) > maxSettings {
-		return ""
+		return "", nil
 	}
 	body := res.Body
 	var settings map[string]any
 	if err = json.Unmarshal(body, &settings); err != nil {
-		return ""
+		return "", nil
 	}
 	if s, ok := settings["urlMirrorOf"].(string); ok {
 		result = strings.TrimSpace(s)
 	}
-	return result
+	return result, nil
 }

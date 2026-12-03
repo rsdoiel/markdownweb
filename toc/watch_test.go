@@ -209,12 +209,12 @@ func TestWatchIsNotCalledForAnIncludeThatIsNotRequested(t *testing.T) {
 func TestWithoutWatchTheWalkGoesOn(t *testing.T) {
 	site := newWatchSite(t, map[string]string{
 		startPath: watchOutline(watchInc("{base}/busy.opml"), watchPage("/a.md")),
-	}, map[string]int{"/busy.opml": 429}, "")
+	}, map[string]int{"/busy.opml": 500}, "")
 	l, err := strictFinder().Pages(context.Background(), site.URL+startPath, toc.Limits{})
 	if err != nil || len(l.Pages) != 1 || !l.Complete {
 		t.Fatalf("listing %+v, err %v", l, err)
 	}
-	busy := newWatchSite(t, nil, map[string]int{startPath: 503}, "")
+	busy := newWatchSite(t, nil, map[string]int{startPath: 500}, "")
 	l, err = strictFinder().Pages(context.Background(), busy.URL+startPath, toc.Limits{})
 	if l != nil || !errors.Is(err, toc.ErrNoOutline) {
 		t.Fatalf("listing %+v, err %v", l, err)
