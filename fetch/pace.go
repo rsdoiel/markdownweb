@@ -31,8 +31,12 @@ func (f *Fetcher) delay(host string) time.Duration {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	d := f.o.Pause
-	if r := f.robots[host]; r != nil && f.o.Robots {
-		d = max(d, min(r.delay, f.o.MaxCrawlDelay))
+	if f.o.Robots {
+		c := f.crawl[host] // what another run read, until this one has
+		if r := f.robots[host]; r != nil {
+			c = r.delay
+		}
+		d = max(d, min(c, f.o.MaxCrawlDelay))
 	}
 	return d
 }

@@ -115,7 +115,8 @@ type Validators struct {
 	LastModified string
 }
 
-/** Fetcher makes the requests of one run. It is safe for concurrent use; the
+/** Fetcher makes the requests of one run (NewRun gives a program another that
+ * keeps the same pace). It is safe for concurrent use; the
  * pause is measured from the last request to a host that returned, and every
  * redirect hop waits it. Requests to a host that has a pause are taken one at a
  * time; to a host with none they may overlap.
@@ -125,11 +126,18 @@ type Fetcher struct {
 	client  *http.Client
 	rclient *http.Client
 
-	mu     sync.Mutex // guards last, robots, gates and reads
-	last   map[string]time.Time
-	robots map[string]*hostRules
-	gates  map[string]chan struct{} // one request at a time to a host
+	*pace                           // shared by every run of one Fetcher
+	robots map[string]*hostRules    // this run's
 	reads  map[string]chan struct{} // one read of a host's robots.txt
+}
+
+// pace is what the runs of one program share, so that a site is asked no faster
+// for there being several.
+type pace struct {
+	mu    sync.Mutex // guards the maps here, and a Fetcher's robots and reads
+	last  map[string]time.Time
+	gates map[string]chan struct{} // one request at a time to a host
+	crawl map[string]time.Duration // the Crawl-delay a host's robots.txt last gave
 }
 
 type hostRules struct {
@@ -175,8 +183,8 @@ func New(o Options) *Fetcher {
 	if o.Now == nil {
 		o.Now = time.Now
 	}
-	f := &Fetcher{o: o, last: map[string]time.Time{}, robots: map[string]*hostRules{},
-		gates: map[string]chan struct{}{}, reads: map[string]chan struct{}{}}
+	f := &Fetcher{o: o, robots: map[string]*hostRules{}, reads: map[string]chan struct{}{},
+		pace: &pace{last: map[string]time.Time{}, gates: map[string]chan struct{}{}, crawl: map[string]time.Duration{}}}
 	limit := func(req *http.Request, via []*http.Request) error {
 		if len(via) >= o.MaxRedirects {
 			return fmt.Errorf("%w: stopped after %d redirects: %s", ErrUnavailable, o.MaxRedirects, req.URL)
@@ -214,6 +222,25 @@ func New(o Options) *Fetcher {
 		},
 	}
 	return f
+}
+
+/** NewRun returns a Fetcher for another run of the same program, as for each
+ * search a long-running service answers. It has read no robots.txt and remembers
+ * no stop. It shares f's pace: the pause is measured from the last request of
+ * either, a host with a pause is asked one request at a time by all of them, and
+ * until a run has read a host's robots.txt it waits the Crawl-delay another read.
+ *
+ * Returns:
+ *   *Fetcher — with f's options; no request has been made
+ *
+ * Example:
+ *   run := f.NewRun()
+ *   res, err := run.Get(ctx, addr, "")
+ */
+func (f *Fetcher) NewRun() *Fetcher {
+	n := New(f.o)
+	n.pace = f.pace
+	return n
 }
 
 /** SameOrigin reports whether the Fetcher refuses a redirect to another origin
@@ -275,6 +302,9 @@ func (f *Fetcher) rulesFor(ctx context.Context, u *url.URL) *hostRules {
 	if r.data != nil || ctx.Err() == nil {
 		f.mu.Lock()
 		f.robots[u.Host] = r
+		if r.data != nil {
+			f.crawl[u.Host] = r.delay
+		}
 		f.mu.Unlock()
 	}
 	return r
