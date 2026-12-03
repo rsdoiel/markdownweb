@@ -4,6 +4,7 @@
 ## v0.0.11, unreleased
 
 - `fetch.Fetcher.NewRun`: a fetcher for another run of the same program, which reads `robots.txt` again and remembers no stop, and shares the pace of the one it came from. For a long-running service that answers searches.
+- A context cancelled while a body is being read is no longer lost: the error of `fetch.Fetcher.Get`, `GetIf` and `Do`, of `page.Fetch`, `FetchReader` and `FetchOther`, and of `opensearch.Discover` reading a site's files, matches `context.Canceled` as well as `ErrUnavailable`.
 
 ## v0.0.10, 2026-12-02
 

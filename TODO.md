@@ -11,6 +11,10 @@
 - [x] Doc block and `CHANGES.md`; release prep for v0.0.10.
 - [ ] Release v0.0.10, then pin it in cmarkfind.
 
+## v0.0.11: a cancelled read must say it was cancelled
+
+- [x] A context cancelled while a response body is being read is lost: the cause was formatted with `%v` or `%s` in `fetch.Fetcher.Do`, in `page.Fetch`, `FetchReader` and `FetchOther`, and in `opensearch` `readFile`, so the error matched `ErrUnavailable` but not `context.Canceled`. Seen on HEAD (5243871), 2026-12-03; fixed that day, uncommitted, with a `cancel_test.go` in each of the three packages. `toc/pages.go` was checked: its `%v` places are local files and parse errors.
+
 ## Other
 
 - cmarkbrowser does not recognise a Setext heading that spans several lines; a fragment link to one opens the page at the top.

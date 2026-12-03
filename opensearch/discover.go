@@ -220,7 +220,7 @@ func readFile(ctx context.Context, f *fetch.Fetcher, root, path string) ([]byte,
 	}
 	b, err := io.ReadAll(io.LimitReader(resp.Body, maxFile+1))
 	if err != nil {
-		return nil, fmt.Errorf("%w: reading %s%s: %v", fetch.ErrUnavailable, root, path, err)
+		return nil, fmt.Errorf("%w: reading %s%s: %w", fetch.ErrUnavailable, root, path, err)
 	}
 	if len(b) > maxFile {
 		return nil, fmt.Errorf("%w: %s%s is over %d bytes", ErrBad, root, path, maxFile)

@@ -405,7 +405,7 @@ func fetchAttempt(ctx context.Context, rawurl string, a *attempt) (*Page, error)
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s", ErrUnavailable, err)
+		return nil, fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
 	a.bytes = len(body)
 	if len(body) > maxBody {
@@ -618,7 +618,7 @@ func FetchReader(ctx context.Context, rawurl string) (*Page, error) {
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
 	if err != nil {
-		err = fmt.Errorf("%w: %s", ErrUnavailable, err)
+		err = fmt.Errorf("%w: %w", ErrUnavailable, err)
 		event("error", len(body), reader.Result{}, err)
 		return nil, err
 	}

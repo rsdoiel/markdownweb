@@ -590,7 +590,7 @@ func (f *Fetcher) Do(ctx context.Context, href string, r Request) (*Result, erro
 	body, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	f.touch(resp.Request.URL.Host)
 	if err != nil {
-		return nil, fmt.Errorf("%w: reading %s: %v", ErrUnavailable, href, err)
+		return nil, fmt.Errorf("%w: reading %s: %w", ErrUnavailable, href, err)
 	}
 	if int64(len(body)) > limit {
 		return nil, fmt.Errorf("%w: %s is over %d bytes", ErrTooLarge, href, limit)

@@ -130,7 +130,7 @@ func FetchOther(ctx context.Context, rawurl string) (*Page, error) {
 	if kind == KindXML || kind == KindText {
 		body, err = io.ReadAll(io.LimitReader(resp.Body, maxSource+1))
 		if err != nil {
-			return nil, fmt.Errorf("%w: %s", ErrUnavailable, err)
+			return nil, fmt.Errorf("%w: %w", ErrUnavailable, err)
 		}
 	}
 	p := otherPage(kind, final, ct, resp.ContentLength, body)
