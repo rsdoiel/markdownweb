@@ -15,6 +15,10 @@
 
 - [x] A context cancelled while a response body is being read is lost: the cause was formatted with `%v` or `%s` in `fetch.Fetcher.Do`, in `page.Fetch`, `FetchReader` and `FetchOther`, and in `opensearch` `readFile`, so the error matched `ErrUnavailable` but not `context.Canceled`. Seen on HEAD (5243871), 2026-12-03; fixed that day, with a `cancel_test.go` in each of the three packages. `toc/pages.go` was checked: its `%v` places are local files and parse errors.
 
+## v0.0.11: a site root through a symbolic link
+
+- [x] (2026-12-03) `PagesLocal` and `LookupLocal` read nothing under a root reached through a symbolic link; seen in a race run on macOS, reproduced in `toc/linkroot_test.go` and fixed.
+
 ## v0.0.11: a busy site ends a walk
 
 - [x] (2026-12-03) `toc.Finder.Lookup`, `Mirrors` and `Pages` without a `Watch` went on asking after a 429 or 503. Reproduced in `toc/stop_test.go` and fixed.

@@ -14,7 +14,6 @@ import (
 
 	"github.com/rsdoiel/markdownweb/debuglog"
 	"github.com/rsdoiel/markdownweb/fetch"
-	"github.com/rsdoiel/markdownweb/local"
 )
 
 // The reasons a Skip gives. The first four are limits: a list that has one is
@@ -233,23 +232,23 @@ func (f *Finder) Pages(ctx context.Context, tocURL string, lim Limits) (*Listing
  *
  * Parameters:
  *   ctx (context.Context) — the debug logger
- *   root (string) — the site root, a folder
+ *   root (string) — the site root, a folder; it may pass through symbolic links
  *   lim (Limits) — the bounds; the zero value is the defaults
  *
  * Returns:
- *   *Listing — as Pages; TOC and Path are file paths
+ *   *Listing — as Pages; TOC and Path are file paths under the root as given
  *   error — ErrNoOutline when the root has no readable table of contents
  *
  * Example:
  *   l, err := toc.NewFinder().PagesLocal(ctx, "/home/me/site", toc.Limits{})
  */
 func (f *Finder) PagesLocal(ctx context.Context, root string, lim Limits) (*Listing, error) {
-	site := &local.Site{Root: root}
+	site := newLocalRoot(root)
 	w := f.newWalker(ctx, lim)
 	start := filepath.Join(root, filepath.FromSlash(FileName))
 	w.site = site
 	w.read = func(file string) readResult {
-		real, err := site.Inside(file)
+		found, real, err := site.find(file)
 		if err != nil {
 			return readResult{reason: SkipMissing, err: fmt.Errorf("%w: %s: %v", ErrNoOutline, file, err)}
 		}
@@ -264,12 +263,11 @@ func (f *Finder) PagesLocal(ctx context.Context, root string, lim Limits) (*List
 		if err != nil {
 			return readResult{reason: SkipUnavailable, err: fmt.Errorf("%w: %s: %v", ErrNoOutline, file, err)}
 		}
-		rel, _ := filepath.Rel(root, real)
-		doc, err := Parse(body, "http://"+placeholderHost+"/"+filepath.ToSlash(rel))
+		doc, err := Parse(body, "http://"+placeholderHost+"/"+site.below(real))
 		if err != nil {
 			return readResult{reason: SkipNotOutline, err: fmt.Errorf("%w: %s: %v", ErrNoOutline, file, err)}
 		}
-		return readResult{doc: doc, key: real, toc: file, size: info.Size()}
+		return readResult{doc: doc, key: found, toc: file, size: info.Size()}
 	}
 	w.keyFor = func(address string) (string, string, bool) {
 		file, ok := mapToRoot(site, address)
@@ -321,8 +319,8 @@ type walker struct {
 	files    int // outline files read so far
 	bytes    int64
 	out      *Listing
-	site     *local.Site // non-nil for a local walk
-	origin   string      // the published origin: the start's (remote) or the pages' (local)
+	site     *localRoot // non-nil for a local walk
+	origin   string     // the published origin: the start's (remote) or the pages' (local)
 	hosts    map[string]bool
 
 	read   func(address string) readResult
@@ -483,7 +481,7 @@ func (w *walker) page(n *node, tocAddr string, depth int) {
 
 // mapPageToRoot finds the file for a page address: the Markdown form first
 // (a.html is a.md, a folder is its index.md), then the address as it stands.
-func mapPageToRoot(site *local.Site, address string) (string, bool) {
+func mapPageToRoot(site *localRoot, address string) (string, bool) {
 	if file, ok := mapToRoot(site, Key(address)); ok {
 		return file, true
 	}

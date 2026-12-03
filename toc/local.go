@@ -25,18 +25,19 @@ import (
  *
  * Parameters:
  *   ctx (context.Context) — cancellation and the debug logger
- *   root (string) — the site root, absolute
+ *   root (string) — the site root, absolute; it may pass through symbolic links
  *   pagePath (string) — the absolute path of the page being shown
  *
  * Returns:
- *   Result — Prev and Next are paths, TOC is the outline's path
+ *   Result — Prev and Next are paths, TOC is the outline's path, all under the
+ *     root as given
  *
  * Example:
  *   r := finder.LookupLocal(ctx, "/site", "/site/blog/a.md")
  */
 func (f *Finder) LookupLocal(ctx context.Context, root, pagePath string) Result {
 	log := debuglog.FromContext(ctx)
-	site := &local.Site{Root: root}
+	site := newLocalRoot(root)
 	relPage, err := filepath.Rel(root, pagePath)
 	if err != nil || strings.HasPrefix(relPage, "..") {
 		return Result{}
@@ -64,9 +65,40 @@ func (f *Finder) LookupLocal(ctx context.Context, root, pagePath string) Result 
 	return res
 }
 
+// localRoot is a site root as the caller gave it, which may pass through
+// symbolic links, and the site it is on disk.
+type localRoot struct {
+	given string
+	site  *local.Site
+}
+
+func newLocalRoot(root string) *localRoot {
+	real, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		real = root // no such folder: nothing will be found in it
+	}
+	return &localRoot{given: root, site: &local.Site{Root: real}}
+}
+
+// find says where file, which must be inside the root once symbolic links are
+// evaluated, really is, and names that place under the root as it was given.
+func (r *localRoot) find(file string) (given, real string, err error) {
+	real, err = r.site.Inside(file)
+	if err != nil {
+		return "", "", err
+	}
+	return filepath.Join(r.given, filepath.FromSlash(r.below(real))), real, nil
+}
+
+// below is the slash path of a real file below the root.
+func (r *localRoot) below(real string) string {
+	rel, _ := filepath.Rel(r.site.Root, real)
+	return filepath.ToSlash(rel)
+}
+
 // existing maps the candidates from an outline to the files under the root
 // that exist, in order, leaving out those with none.
-func existing(site *local.Site, addresses []string) []string {
+func existing(site *localRoot, addresses []string) []string {
 	var out []string
 	for _, a := range addresses {
 		if p, ok := mapToRoot(site, a); ok {
@@ -78,7 +110,7 @@ func existing(site *local.Site, addresses []string) []string {
 
 // mapToRoot finds the file under the site root that an outline address names:
 // the longest suffix of its path that is a file inside the root.
-func mapToRoot(site *local.Site, address string) (string, bool) {
+func mapToRoot(site *localRoot, address string) (string, bool) {
 	u, err := url.Parse(address)
 	if err != nil {
 		return "", false
@@ -89,13 +121,13 @@ func mapToRoot(site *local.Site, address string) (string, bool) {
 	}
 	segs := strings.Split(strings.TrimPrefix(p, "/"), "/")
 	for i := range segs {
-		cand := filepath.Join(site.Root, filepath.FromSlash(strings.Join(segs[i:], "/")))
+		cand := filepath.Join(site.given, filepath.FromSlash(strings.Join(segs[i:], "/")))
 		info, err := os.Stat(cand)
 		if err != nil || info.IsDir() {
 			continue
 		}
-		if real, err := site.Inside(cand); err == nil {
-			return real, true
+		if found, _, err := site.find(cand); err == nil {
+			return found, true
 		}
 	}
 	return "", false
@@ -103,7 +135,7 @@ func mapToRoot(site *local.Site, address string) (string, bool) {
 
 // getLocal reads one outline file and merges its includes; nil for any
 // failure. Everything read is cached, failures too.
-func (f *Finder) getLocal(site *local.Site, file string, inProgress map[string]bool, depth int, budget *int) *Doc {
+func (f *Finder) getLocal(site *localRoot, file string, inProgress map[string]bool, depth int, budget *int) *Doc {
 	key := "local:" + file
 	f.mu.Lock()
 	if c, ok := f.cache[key]; ok {
@@ -137,8 +169,8 @@ func (f *Finder) getLocal(site *local.Site, file string, inProgress map[string]b
 }
 
 // readLocalOutline reads and parses one outline file inside the root.
-func readLocalOutline(site *local.Site, file string) *Doc {
-	real, err := site.Inside(file)
+func readLocalOutline(site *localRoot, file string) *Doc {
+	_, real, err := site.find(file)
 	if err != nil {
 		return nil
 	}
@@ -150,8 +182,7 @@ func readLocalOutline(site *local.Site, file string) *Doc {
 	if err != nil {
 		return nil
 	}
-	rel, _ := filepath.Rel(site.Root, real)
-	doc, err := Parse(body, "http://site.local/"+filepath.ToSlash(rel))
+	doc, err := Parse(body, "http://site.local/"+site.below(real))
 	if err != nil {
 		return nil
 	}
