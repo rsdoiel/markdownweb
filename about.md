@@ -14,7 +14,7 @@ maintainer:
     id: https://orcid.org/0000-0003-0900-6903
 
 repository_code: https://github.com/rsdoiel/markdownweb
-version: 0.0.11
+version: 0.0.12
 license_url: https://www.gnu.org/licenses/agpl-3.0.txt
 
 programming_language:
@@ -30,18 +30,15 @@ keywords:
   - robots.txt
   - fetcher
 
-date_released: 2026-12-03
+date_released: 2026-12-04
 ---
 
 About this software
 ===================
 
-## markdownweb 0.0.11
+## markdownweb 0.0.12
 
-- A local site reached through a symbolic link is read: toc.Finder.PagesLocal refused its table of contents and LookupLocal found none (every temporary folder on macOS is such a path)
-- A 429 or 503 ends a walk of tables of contents: Lookup, Mirrors and Pages without a Watch ask nothing more; Lookup says why in Result.Err, and Pages returns the partial listing with an error matching fetch.ErrStopped
-- fetch.Fetcher.NewRun: a fetcher for another run of the same program, which reads robots.txt again, remembers no stop and shares the pace
-- A context cancelled while a body is being read matches context.Canceled as well as ErrUnavailable, in fetch, page and opensearch
+- fetch.Fetcher.Bar and fetch.ErrBarred (also an ErrUnavailable): a host the caller bars is asked nothing more in that run, not a page, not robots.txt, and no redirect that leads there is followed; a request waiting for the host is not sent. NewRun forgets bars
 
 ## Authors
 

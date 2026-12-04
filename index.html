@@ -43,7 +43,8 @@ DR-0001).</p>
 named User-Agent, bounded redirects, body size and
 <code>Retry-After</code>, per-request settings, opt-in
 <code>robots.txt</code> and a report of what it says, opt-in stop on a
-failing <code>robots.txt</code></td>
+failing <code>robots.txt</code>, barring a host for the rest of a
+run</td>
 </tr>
 <tr>
 <td><code>page</code></td>
@@ -103,7 +104,8 @@ one at a time and redirects wait it, and
 <code>toc.Finder.Watch</code> is new in v0.0.10.
 <code>fetch.Fetcher.NewRun</code> is new in v0.0.11, where a 429 or 503
 also ends a walk of tables of contents that has no <code>Watch</code>,
-and a local site root may be reached through a symbolic link (see
+and a local site root may be reached through a symbolic link.
+<code>fetch.Fetcher.Bar</code> is new in v0.0.12 (see
 <code>CHANGES.md</code>).</p>
 <h2 id="related-resources">Related resources</h2>
 <ul>

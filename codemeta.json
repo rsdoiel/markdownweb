@@ -6,11 +6,11 @@
   "codeRepository": "https://github.com/rsdoiel/markdownweb",
   "issueTracker": "https://github.com/rsdoiel/markdownweb/issues",
   "license": "https://www.gnu.org/licenses/agpl-3.0.txt",
-  "version": "0.0.11",
+  "version": "0.0.12",
   "developmentStatus": "wip",
-  "releaseNotes": "- A local site reached through a symbolic link is read: toc.Finder.PagesLocal refused its table of contents and LookupLocal found none (every temporary folder on macOS is such a path)\n- A 429 or 503 ends a walk of tables of contents: Lookup, Mirrors and Pages without a Watch ask nothing more; Lookup says why in Result.Err, and Pages returns the partial listing with an error matching fetch.ErrStopped\n- fetch.Fetcher.NewRun: a fetcher for another run of the same program, which reads robots.txt again, remembers no stop and shares the pace\n- A context cancelled while a body is being read matches context.Canceled as well as ErrUnavailable, in fetch, page and opensearch",
+  "releaseNotes": "- fetch.Fetcher.Bar and fetch.ErrBarred (also an ErrUnavailable): a host the caller bars is asked nothing more in that run, not a page, not robots.txt, and no redirect that leads there is followed; a request waiting for the host is not sent. NewRun forgets bars",
   "dateCreated": "2026-11-26",
-  "dateModified": "2026-12-03",
+  "dateModified": "2026-12-04",
   "copyrightYear": 2026,
   "copyrightHolder": "R. S. Doiel",
   "programmingLanguage": [
@@ -55,5 +55,5 @@
       "email": "rsdoiel@gmail.com"
     }
   ],
-  "datePublished": "2026-12-03"
+  "datePublished": "2026-12-04"
 }

@@ -1,7 +1,7 @@
 
 # Change log
 
-## Unreleased
+## v0.0.12, 2026-12-04
 
 - `fetch.Fetcher.Bar` and `fetch.ErrBarred` (also an `ErrUnavailable`): a host the caller bars is asked nothing more in that run: not a page, not `robots.txt`, and no redirect that leads there is followed, nor is a request that was waiting for the host. `NewRun` forgets bars. For a crawler of many hosts that must leave one alone (cmarkfind's index set built from a document of links).
 

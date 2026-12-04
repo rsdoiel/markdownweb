@@ -21,20 +21,12 @@
 </nav>
 <section id="main-content">
 <h1 id="about-this-software">About this software</h1>
-<h2 id="markdownweb-0.0.11">markdownweb 0.0.11</h2>
+<h2 id="markdownweb-0.0.12">markdownweb 0.0.12</h2>
 <ul>
-<li>A local site reached through a symbolic link is read:
-toc.Finder.PagesLocal refused its table of contents and LookupLocal
-found none (every temporary folder on macOS is such a path)</li>
-<li>A 429 or 503 ends a walk of tables of contents: Lookup, Mirrors and
-Pages without a Watch ask nothing more; Lookup says why in Result.Err,
-and Pages returns the partial listing with an error matching
-fetch.ErrStopped</li>
-<li>fetch.Fetcher.NewRun: a fetcher for another run of the same program,
-which reads robots.txt again, remembers no stop and shares the pace</li>
-<li>A context cancelled while a body is being read matches
-context.Canceled as well as ErrUnavailable, in fetch, page and
-opensearch</li>
+<li>fetch.Fetcher.Bar and fetch.ErrBarred (also an ErrUnavailable): a
+host the caller bars is asked nothing more in that run, not a page, not
+robots.txt, and no redirect that leads there is followed; a request
+waiting for the host is not sent. NewRun forgets bars</li>
 </ul>
 <h2 id="authors">Authors</h2>
 <ul>

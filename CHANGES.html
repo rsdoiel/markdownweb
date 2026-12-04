@@ -21,6 +21,16 @@
 </nav>
 <section id="main-content">
 <h1 id="change-log">Change log</h1>
+<h2 id="v0.0.12-2026-12-04">v0.0.12, 2026-12-04</h2>
+<ul>
+<li><code>fetch.Fetcher.Bar</code> and <code>fetch.ErrBarred</code>
+(also an <code>ErrUnavailable</code>): a host the caller bars is asked
+nothing more in that run: not a page, not <code>robots.txt</code>, and
+no redirect that leads there is followed, nor is a request that was
+waiting for the host. <code>NewRun</code> forgets bars. For a crawler of
+many hosts that must leave one alone (cmarkfind’s index set built from a
+document of links).</li>
+</ul>
 <h2 id="v0.0.11-2026-12-03">v0.0.11, 2026-12-03</h2>
 <ul>
 <li>A local site reached through a symbolic link is read:
