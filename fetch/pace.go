@@ -3,6 +3,7 @@ package fetch
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"sync"
 	"time"
 )
@@ -66,9 +67,11 @@ func enter(ctx context.Context, g chan struct{}) error {
 	}
 }
 
-// to readies the hold for a request to host: it lets go of another host, takes
-// this one when it has a pause, and waits the pause out.
-func (h *hold) to(ctx context.Context, host string) error {
+// to readies the hold for a request to u: it lets go of another host, takes
+// u's when it has a pause, and waits the pause out. A host barred, before or
+// during the wait, is refused.
+func (h *hold) to(ctx context.Context, u *url.URL) error {
+	host := u.Host
 	if h.gate != nil && h.host != host {
 		h.leave()
 	}
@@ -80,7 +83,10 @@ func (h *hold) to(ctx context.Context, host string) error {
 		h.gate = g
 	}
 	h.host = host
-	return h.f.wait(ctx, host)
+	if err := h.f.wait(ctx, host); err != nil {
+		return err
+	}
+	return h.f.refused(u)
 }
 
 // leave lets go of the host held, if any.

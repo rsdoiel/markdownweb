@@ -1,6 +1,10 @@
 
 # Change log
 
+## Unreleased
+
+- `fetch.Fetcher.Bar` and `fetch.ErrBarred` (also an `ErrUnavailable`): a host the caller bars is asked nothing more in that run: not a page, not `robots.txt`, and no redirect that leads there is followed, nor is a request that was waiting for the host. `NewRun` forgets bars. For a crawler of many hosts that must leave one alone (cmarkfind's index set built from a document of links).
+
 ## v0.0.11, 2026-12-03
 
 - A local site reached through a symbolic link is read: `toc.Finder.PagesLocal` refused its table of contents as outside the site root, and `LookupLocal` found none. On macOS every temporary folder is such a path. The paths given back are under the root as the caller gave it.

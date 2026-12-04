@@ -129,6 +129,7 @@ type Fetcher struct {
 	*pace                           // shared by every run of one Fetcher
 	robots map[string]*hostRules    // this run's
 	reads  map[string]chan struct{} // one read of a host's robots.txt
+	barred map[string]bool          // this run's, by barKey (Bar)
 }
 
 // pace is what the runs of one program share, so that a site is asked no faster
@@ -183,7 +184,7 @@ func New(o Options) *Fetcher {
 	if o.Now == nil {
 		o.Now = time.Now
 	}
-	f := &Fetcher{o: o, robots: map[string]*hostRules{}, reads: map[string]chan struct{}{},
+	f := &Fetcher{o: o, robots: map[string]*hostRules{}, reads: map[string]chan struct{}{}, barred: map[string]bool{},
 		pace: &pace{last: map[string]time.Time{}, gates: map[string]chan struct{}{}, crawl: map[string]time.Duration{}}}
 	limit := func(req *http.Request, via []*http.Request) error {
 		if len(via) >= o.MaxRedirects {
@@ -199,6 +200,9 @@ func New(o Options) *Fetcher {
 		if err := limit(req, via); err != nil {
 			return err
 		}
+		if err := f.refused(req.URL); err != nil { // before its robots.txt is read
+			return err
+		}
 		if obey {
 			if req.URL.Host != h.host {
 				h.leave() // before the other host's robots.txt is read
@@ -207,7 +211,7 @@ func New(o Options) *Fetcher {
 				return err
 			}
 		}
-		return h.to(req.Context(), req.URL.Host)
+		return h.to(req.Context(), req.URL)
 	}
 	f.rclient = &http.Client{Timeout: o.Timeout, CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		return hop(req, via, false)
@@ -225,8 +229,8 @@ func New(o Options) *Fetcher {
 }
 
 /** NewRun returns a Fetcher for another run of the same program, as for each
- * search a long-running service answers. It has read no robots.txt and remembers
- * no stop. It shares f's pace: the pause is measured from the last request of
+ * search a long-running service answers. It has read no robots.txt, remembers
+ * no stop and bars no host. It shares f's pace: the pause is measured from the last request of
  * either, a host with a pause is asked one request at a time by all of them, and
  * until a run has read a host's robots.txt it waits the Crawl-delay another read.
  *
@@ -282,6 +286,9 @@ func (f *Fetcher) token() string {
 // rulesFor reads and caches host's robots.txt. A read that ctx cancelled says
 // nothing about the host and is not cached.
 func (f *Fetcher) rulesFor(ctx context.Context, u *url.URL) *hostRules {
+	if err := f.refused(u); err != nil { // not cached: it says nothing about the host
+		return &hostRules{err: err}
+	}
 	cached := func() *hostRules {
 		f.mu.Lock()
 		defer f.mu.Unlock()
@@ -336,7 +343,7 @@ func (f *Fetcher) readRules(ctx context.Context, u *url.URL) *hostRules {
 			return 0, nil, nil, fmt.Errorf("%w: %s: %v", ErrData, href, err)
 		}
 		req.Header.Set("User-Agent", f.o.UserAgent)
-		if err := h.to(ctx, u.Host); err != nil {
+		if err := h.to(ctx, u); err != nil {
 			return 0, nil, nil, err
 		}
 		res, err := f.rclient.Do(req)
@@ -457,6 +464,9 @@ func (f *Fetcher) Open(ctx context.Context, href, accept string) (*http.Response
 func (f *Fetcher) open(ctx context.Context, href, accept string, v Validators) (*http.Response, *hold, error) {
 	u, err := parseHTTP(href)
 	if err != nil {
+		return nil, nil, err
+	}
+	if err := f.refused(u); err != nil {
 		return nil, nil, err
 	}
 	if err := f.allowed(ctx, u); err != nil {
@@ -624,7 +634,7 @@ func (f *Fetcher) do(ctx context.Context, h *hold, u *url.URL, accept string, v 
 	if v.LastModified != "" {
 		req.Header.Set("If-Modified-Since", v.LastModified)
 	}
-	if err := h.to(ctx, u.Host); err != nil {
+	if err := h.to(ctx, u); err != nil {
 		return nil, err
 	}
 	resp, err := f.client.Do(req)
