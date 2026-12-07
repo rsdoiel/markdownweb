@@ -28,3 +28,10 @@
 
 - cmarkbrowser does not recognise a Setext heading that spans several lines; a fragment link to one opens the page at the top.
 - `toc.Includes` resolves against the base and keeps its own include walk; `opml.Includes` returns raw addresses. Left as is in M1.
+
+## GitHub
+
+- [ ] issue #1 BonBon breaking changes in v0.6.58
+      Dave's made some changes to BonBon and how it handles things. This touches on the image question that came up
+      in development CMarkBrowser. More details see https://github.com/scripting/BonBon/issues/31
+
